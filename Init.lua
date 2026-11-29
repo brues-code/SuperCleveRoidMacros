@@ -129,6 +129,7 @@ CleveRoids.dynamicCmds = {
     ["/equip12"]      = true,
     ["/equip13"]      = true,
     ["/equip14"]      = true,
+    ["/equipset"]     = true,
     ["/applymain"]    = true,
     ["/applyoff"]     = true,
 }

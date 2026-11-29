@@ -217,6 +217,15 @@ function API.IsEquipmentSetEquipped(name)
     return isEquipped and true or false
 end
 
+-- Icon of the saved equipment set named `name` (exact, case-sensitive), or nil
+-- for an unknown name.
+function API.GetEquipmentSetIcon(name)
+    local setID = C_EquipmentSet.GetEquipmentSetID(name)
+    if not setID then return nil end
+    local _, icon = C_EquipmentSet.GetEquipmentSetInfo(setID)
+    return icon
+end
+
 --------------------------------------------------------------------------------
 -- Weapon Enchant
 --------------------------------------------------------------------------------

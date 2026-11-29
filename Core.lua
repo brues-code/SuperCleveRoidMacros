@@ -1549,8 +1549,27 @@ function CleveRoids.GetMacroNameFromAction(text)
     end
 end
 
+-- An /equipset line's set. `action` is ClassicAPI's equipset:<name> display
+-- form, which goes to C_Macro.SetMacroDisplay as is.
+function CleveRoids.CreateEquipSetActionInfo(name, conditionals)
+    return {
+        action = "equipset:" .. name,
+        type = "equipset",
+        texture = CleveRoids.ClassicAPI.GetEquipmentSetIcon(name) or CleveRoids.unknownTexture,
+        conditionals = conditionals,
+    }
+end
+
 function CleveRoids.CreateActionInfo(action, conditionals)
     local _, _, text = string.find(action, "!?%??~?(.*)")
+
+    -- #showtooltip equipset:<name> names a set, as ClassicAPI's own parser takes
+    -- it; the prefix is case-insensitive there too.
+    local _, _, setName = string.find(text, "^[Ee][Qq][Uu][Ii][Pp][Ss][Ee][Tt]:(.+)")
+    if setName then
+        return CleveRoids.CreateEquipSetActionInfo(setName, conditionals)
+    end
+
     local spell = CleveRoids.GetSpell(text)
     local petSpell  -- Add this line
     local item, macroName, macro, macroTooltip, actionType, texture
@@ -1728,7 +1747,12 @@ local function BuildMacro(cacheKey, macroID, name, texture, body)
             -- make sure we have a testable action
             if line ~= "" and args ~= "" and CleveRoids.dynamicCmds[cmd] then
                 for _, arg in ipairs(CleveRoids.splitStringIgnoringQuotes(args)) do
-                    local action = CleveRoids.CreateActionInfo(CleveRoids.GetParsedMsg(arg))
+                    local action
+                    if cmd == "/equipset" then
+                        action = CleveRoids.CreateEquipSetActionInfo(CleveRoids.GetParsedMsg(arg))
+                    else
+                        action = CleveRoids.CreateActionInfo(CleveRoids.GetParsedMsg(arg))
+                    end
 
                     if cmd == "/castsequence" then
                         local sequence = CleveRoids.GetSequence(args)
