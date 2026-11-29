@@ -1330,28 +1330,14 @@ local STUN_CONTROL_DR_OVERRIDES = {
     [20614] = true,  -- Intercept Stun Rank 2
     [20615] = true,  -- Intercept Stun Rank 3
 }
-local KIDNEY_SHOT_IDS = {
-    [408] = true,
-    [8643] = true,
-}
+local KIDNEY_SHOT_RANK1 = 408
 
+-- Matches every Kidney Shot rank, custom ranks included, by comparing against
+-- the client's own (localized) name for rank 1. Callers have already
+-- established the spell is a stun.
 local function IsKidneyShotSpell(spellID)
-    if KIDNEY_SHOT_IDS[spellID] then return true end
-
-    -- Vanilla Rogue family bit 21 (0x00200000) is Kidney Shot. Prefer the
-    -- family mask so custom ranks that preserve DBC family data also classify correctly.
-    if GetSpellRecField then
-        local familyName = GetSpellRecField(spellID, "spellFamilyName")
-        local familyFlags = GetSpellRecField(spellID, "spellFamilyFlags")
-        if familyName == 8 and familyFlags then -- SPELLFAMILY_ROGUE
-            local kidneyBit = 2097152 -- 0x00200000
-            if math.mod(math.floor(familyFlags / kidneyBit), 2) == 1 then
-                return true
-            end
-        end
-    end
-
-    return false
+    local name = C_Spell.GetSpellName(spellID)
+    return name ~= nil and name == C_Spell.GetSpellName(KIDNEY_SHOT_RANK1)
 end
 
 local function WasClientInitiatedSpell(spellID)
