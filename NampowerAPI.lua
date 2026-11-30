@@ -290,7 +290,6 @@ API.VERSION_REQUIREMENTS = {
     -- v2.12+ - Enhanced spell functions and range/usable checks
     ["EnhancedSpellFunctions"]  = { 2, 12, 0 },  -- No single function to verify
     ["IsSpellInRange"]          = { 2, 12, 0, "IsSpellInRange" },
-    ["IsSpellUsable"]           = { 2, 12, 0, "IsSpellUsable" },
     ["GetSpellIdForName"]       = { 2, 12, 0, "GetSpellIdForName" },
     ["GetSpellNameAndRankForId"]= { 2, 12, 0, "GetSpellNameAndRankForId" },
     ["GetSpellSlotTypeIdForName"]={ 2, 12, 0, "GetSpellSlotTypeIdForName" },
@@ -495,7 +494,6 @@ local function InitializeFeatures()
     -- v2.12+ Enhanced spell functions
     f.hasEnhancedSpellFunctions = API.HasFeature("EnhancedSpellFunctions")
     f.hasIsSpellInRange = API.HasFeature("IsSpellInRange")
-    f.hasIsSpellUsable = API.HasFeature("IsSpellUsable")
     f.hasGetSpellIdForName = API.HasFeature("GetSpellIdForName")
     f.hasGetSpellNameAndRankForId = API.HasFeature("GetSpellNameAndRankForId")
     f.hasGetSpellSlotTypeIdForName = API.HasFeature("GetSpellSlotTypeIdForName")
@@ -2468,35 +2466,6 @@ end
 --------------------------------------------------------------------------------
 -- CONVENIENCE WRAPPERS FOR EXISTING CODE
 --------------------------------------------------------------------------------
-
--- Check if a spell is usable (wrapper around IsSpellUsable)
--- Returns usable, oom on success; nil on error (spell not in spellbook)
-function API.IsSpellUsable(spellIdentifier)
-    if not _G.IsSpellUsable then
-        return nil
-    end
-
-    -- If enhanced functions available, pass directly
-    if API.features.hasEnhancedSpellFunctions then
-        local ok, usable, oom = pcall(_G.IsSpellUsable, spellIdentifier)
-        if ok then return usable, oom end
-        return nil
-    end
-
-    -- Convert to ID if name
-    if type(spellIdentifier) == "string" then
-        local spellId = API.GetSpellIdFromName(spellIdentifier)
-        if spellId then
-            local ok, usable, oom = pcall(_G.IsSpellUsable, spellId)
-            if ok then return usable, oom end
-            return nil
-        end
-    end
-
-    local ok, usable, oom = pcall(_G.IsSpellUsable, spellIdentifier)
-    if ok then return usable, oom end
-    return nil
-end
 
 --------------------------------------------------------------------------------
 -- SMART CASTING SYSTEM

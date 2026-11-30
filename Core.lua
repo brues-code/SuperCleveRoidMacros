@@ -898,33 +898,10 @@ function CleveRoids.TestForActiveAction(actions)
                 actions.active.inRange = inRange and 1 or 0
             end
 
-            -- Check if spell is usable first (handles forms, stances, and power type correctly)
-            local isUsableBySpell, notEnoughPower = nil, nil
-            if IsSpellUsable then
-                -- pcall to handle spells not in spellbook (Nampower throws error)
-                local ok, usable, oom = pcall(IsSpellUsable, actions.active.action)
-                if ok then
-                    isUsableBySpell, notEnoughPower = usable, oom
-                end
-            end
-
-            -- For OOM check, use proper mana source
-            if notEnoughPower ~= nil then
-                -- Prefer IsSpellUsable result if available (Nampower)
-                actions.active.oom = (notEnoughPower == 1)
-            else
-                -- Read caster mana directly for druids (the mana slot survives
-                -- shapeshift, 0 = Enum.PowerType.Mana); other classes use their
-                -- primary power. Replaces the SuperWoW UnitMana 2nd-return hack.
-                local manaToCheck
-                if CleveRoids.playerClass == "DRUID" then
-                    manaToCheck = CleveRoids.ClassicAPI.UnitPower("player", 0)
-                else
-                    manaToCheck = CleveRoids.ClassicAPI.UnitPower("player")
-                end
-
-                actions.active.oom = (manaToCheck < actions.active.spell.cost)
-            end
+            -- The engine's own verdict, the one IsUsableAction reads: stance and
+            -- form, reagents, equipment, power. Cooldown is not part of it.
+            local usable, noMana = C_Spell.IsSpellUsable(spellId)
+            actions.active.oom = noMana
 
             local start, duration = 0, 0
             if actions.active.spell.spellSlot then
@@ -948,16 +925,8 @@ function CleveRoids.TestForActiveAction(actions)
                 CleveRoids.DebugChanged("usable_" .. actions.active.action,
                     string.format("|cff00ff00[UPDATE USABLE]|r %s: ready=%s, usable=%s",
                         actions.active.action, tostring(ready), tostring(actions.active.usable)))
-            elseif isUsableBySpell == 1 and actions.active.inRange ~= 0 then
-                -- Use IsUsableSpell result if available (handles forms/stances correctly)
+            elseif usable and actions.active.inRange ~= 0 then
                 actions.active.usable = 1
-            elseif isUsableBySpell == 0 then
-                -- IsSpellUsable returned 0 = wrong stance/form, not enough power type, etc.
-                actions.active.usable = nil
-            elseif actions.active.inRange ~= 0 and not actions.active.oom then
-                -- Fallback to mana check ONLY if IsSpellUsable not available
-                actions.active.usable = 1
-
             -- pfUI:actionbar.lua -- update usable [out-of-range = 1, oom = 2, not-usable = 3, default = 0]
             elseif pfUI and pfUI.bars and actions.active.oom then
                 actions.active.usable = 2

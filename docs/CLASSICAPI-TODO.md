@@ -260,6 +260,10 @@ Each step leaves a working addon.
      replaced the rangeIndex / implicit-target heuristics and the UnitXP
      distance fallback. nil (rangeless spell, or a unit the spell can't be cast
      at) passes neither `[inrange]` nor `[outrange]`.
+   - **`IsSpellUsable` — DONE.** Button usability/oom and `[usable]`/`[nousable]`
+     on spells read `C_Spell.IsSpellUsable`, the engine verdict `IsUsableAction`
+     reads (cooldown not included). Reactive spells still read
+     `C_Spell.IsSpellReactiveReady` instead.
 5. **Field reads.** Match each field SCRM reads through `GetUnitField`/
    `GetUnitData` and `GetSpellRecField`/`GetSpellRec`, and also
    `GetSpellModifiers`, `GetSpellDuration`, `IsAuraHidden`, `GetItemLevel`,
@@ -271,8 +275,7 @@ Each step leaves a working addon.
      scanner, the name patterns, `BLEED_SPELL_IDS`, `LearnSpellSchool`, the
      `CleveRoids_SpellSchools` SavedVariable and `listschools`/`clearschools`.
 
-The "keep nampower" verdicts below (`FindItemLocation`, `[usable]`,
-`[rooted]`) are now gaps to close under steps 4–5, not reasons to keep nampower.
+The "keep nampower" verdicts below (`FindItemLocation`, `[rooted]`) are now gaps to close under steps 4–5, not reasons to keep nampower.
 
 ---
 
@@ -297,9 +300,7 @@ don't re-investigate.
   across bags in one call; ClassicAPI has no equivalent (would need a manual
   `C_Container` bag scan). Keep nampower.
 - **`[known]`** (name+rank+talent logic richer than `IsSpellKnown`/`IsPlayerSpell`'s
-  current-rank/no-talent semantics) and **`[usable]`** (nampower
-  `IsSpellUsable` == `IsUsableSpell`). Keep. Reactive spells skip it:
-  `[reactive]` and their `[usable]` read `C_Spell.IsSpellReactiveReady`.
+  current-rank/no-talent semantics). Keep.
 
 ## Conditionals.lua audit — done
 

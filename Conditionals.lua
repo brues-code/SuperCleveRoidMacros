@@ -3359,39 +3359,6 @@ function CleveRoids.IsReactiveUsable(spellName)
     return ready and (comboTarget == nil or comboTarget == UnitGUID("target"))
 end
 
--- Check if any spell is usable (not just reactive)
-function CleveRoids.CheckSpellUsable(spellName)
-    if not spellName then return false end
-
-    -- Use Nampower's IsSpellUsable if available
-    if IsSpellUsable then
-        -- pcall to handle spells not in spellbook (Nampower throws error)
-        local ok, usable, oom = pcall(IsSpellUsable, spellName)
-        if ok then
-            return (usable == 1 and oom ~= 1)
-        end
-        -- If pcall failed, spell not in spellbook - fall through to fallback
-    end
-
-    -- Fallback: check if spell exists and player has mana/rage/energy
-    local spell = CleveRoids.GetSpell(spellName)
-    if not spell then return false end
-
-    -- Check mana cost
-    local currentPower = UnitMana("player")
-    if spell.cost and currentPower < spell.cost then
-        return false
-    end
-
-    -- Check cooldown (ignore GCD)
-    local start, duration = GetSpellCooldown(spell.spellSlot, spell.bookType)
-    if start > 0 and duration > 1.5 then
-        return false
-    end
-
-    return true
-end
-
 -- Whether the unit is casting or channeling `spell` ("" for any spell). ClassicAPI
 -- tracks other units' casts from SMSG_SPELL_START, so this sees casts that began
 -- while the unit was in range.
@@ -4372,7 +4339,7 @@ CleveRoids.Keywords = {
             -- Check if it's a spell first
             local spell = CleveRoids.GetSpell(name)
             if spell then
-                return CleveRoids.CheckSpellUsable(name)
+                return (C_Spell.IsSpellUsable(name))
             end
 
             -- Not a spell - check if it's an item or slot number
@@ -4407,7 +4374,7 @@ CleveRoids.Keywords = {
             -- Check if it's a spell first
             local spell = CleveRoids.GetSpell(name)
             if spell then
-                return not CleveRoids.CheckSpellUsable(name)
+                return not C_Spell.IsSpellUsable(name)
             end
 
             -- Not a spell - check if it's an item or slot number
