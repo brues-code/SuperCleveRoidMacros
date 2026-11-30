@@ -5425,16 +5425,6 @@ SlashCmdList["CLEVEROID"] = function(msg)
     if cmd == "auradebug" or cmd == "bufftracking" then
         CleveRoids.Print("=== All-Caster Aura Tracking Debug ===")
 
-        -- Check CVar status
-        local auraCastEnabled = GetCVar("NP_EnableAuraCastEvents")
-        if auraCastEnabled == "1" then
-            CleveRoids.Print("|cff00ff00NP_EnableAuraCastEvents = 1 (ENABLED)|r")
-        else
-            CleveRoids.Print("|cffff0000NP_EnableAuraCastEvents = " .. tostring(auraCastEnabled) .. " (DISABLED)|r")
-            CleveRoids.Print("  Enable with: |cff00ffff/run SetCVar(\"NP_EnableAuraCastEvents\", \"1\")|r")
-            CleveRoids.Print("  Then /reload")
-        end
-
         -- Check Nampower version
         local API = CleveRoids.NampowerAPI
         if API and API.features then

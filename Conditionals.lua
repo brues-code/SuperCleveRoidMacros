@@ -600,7 +600,7 @@ end)
 --   [incominghit:crit/crushing/dodge/parry/blocked]
 -- from COMBAT_LOG_EVENT_UNFILTERED, and aura cap state for
 --   [buffcapped] / [debuffcapped]
--- from nampower's AURA_CAST events (requires NP_EnableAuraCastEvents=1).
+-- from nampower's AURA_CAST events.
 
 -- The result of one melee attack. missType is the combat log's ("DODGE",
 -- "PARRY", "MISS", ...) or nil for a hit; blocked is what a hit lost to a block.
@@ -1069,7 +1069,7 @@ auraCastFrame:RegisterEvent("PLAYER_ENTERING_WORLD")
 auraCastFrame:SetScript("OnEvent", function()
     local API = CleveRoids.NampowerAPI
     if event == "PLAYER_ENTERING_WORLD" then
-        -- Check for aura cast events (v2.20+, requires NP_EnableAuraCastEvents=1)
+        -- Check for aura cast events (v2.20+)
         if API and API.features and API.features.hasAuraCastEvents then
             this:RegisterEvent("AURA_CAST_ON_SELF")
             this:RegisterEvent("AURA_CAST_ON_OTHER")
@@ -6866,7 +6866,6 @@ CleveRoids.Keywords = {
     -- ========================================================================
     -- AURA CAP CONDITIONALS (Nampower v2.20+ with AURA_CAST events)
     -- ========================================================================
-    -- Requires NP_EnableAuraCastEvents=1 CVar for accurate tracking
     -- Falls back to manual counting if events unavailable
 
     -- [mybuffcapped] - Player's buff bar is at capacity (32 buffs)

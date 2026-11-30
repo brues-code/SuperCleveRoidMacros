@@ -41,17 +41,14 @@
     Auto-Attack Events (v2.24+):
     - AUTO_ATTACK_SELF / AUTO_ATTACK_OTHER events
     - Detailed hit info: damage, crit/glancing/crushing, dodge/parry/block
-    - Requires NP_EnableAutoAttackEvents=1 CVar to enable
 
     Spell Start/Go Events (v2.25+):
     - SPELL_START_SELF / SPELL_START_OTHER - Server notifies cast time spell begun
     - SPELL_GO_SELF / SPELL_GO_OTHER - Server notifies spell completed casting
-    - Requires NP_EnableSpellStartEvents=1 and NP_EnableSpellGoEvents=1 CVars
 
     Spell Heal/Energize Events (v2.26+):
     - SPELL_HEAL_BY_SELF / SPELL_HEAL_BY_OTHER / SPELL_HEAL_ON_SELF
     - SPELL_ENERGIZE_BY_SELF / SPELL_ENERGIZE_BY_OTHER / SPELL_ENERGIZE_ON_SELF
-    - Requires NP_EnableSpellHealEvents=1 and NP_EnableSpellEnergizeEvents=1 CVars
 
     Texture Lookup Functions (v2.27+):
     - GetItemIconTexture(displayInfoId) - Get item texture path from display info ID
@@ -697,15 +694,6 @@ API.defaultSettings = {
     NP_NameplateDistance = "41",
     -- v2.20+ CVars
     NP_PreventMountingWhenBuffCapped = "1",  -- Prevent mounting when buff capped (32 buffs)
-    NP_EnableAuraCastEvents = "0",  -- Enable AURA_CAST_ON_SELF/OTHER events
-    -- v2.24+ CVars
-    NP_EnableAutoAttackEvents = "0",  -- Enable AUTO_ATTACK_SELF/OTHER events
-    -- v2.25+ CVars
-    NP_EnableSpellStartEvents = "0",  -- Enable SPELL_START_SELF/OTHER events
-    NP_EnableSpellGoEvents = "0",     -- Enable SPELL_GO_SELF/OTHER events
-    -- v2.26+ CVars
-    NP_EnableSpellHealEvents = "0",   -- Enable SPELL_HEAL_BY_SELF/OTHER/ON_SELF events
-    NP_EnableSpellEnergizeEvents = "0", -- Enable SPELL_ENERGIZE_BY_SELF/OTHER/ON_SELF events
     -- v2.39+ CVars
     NP_EnableUnitEventsPet = "1",       -- Fire unit events for pet/partypet1-4 tokens
     NP_EnableUnitEventsParty = "1",     -- Fire unit events for party1-4 tokens
@@ -2060,7 +2048,7 @@ API.AURA_EVENTS = {
     "DEBUFF_REMOVED_OTHER",
 }
 
--- Aura cast event names (v2.20+, requires NP_EnableAuraCastEvents=1)
+-- Aura cast event names (v2.20+)
 -- Parameters: spellId, casterGuid, targetGuid, effect, effectAuraName,
 --             effectAmplitude, effectMiscValue, durationMs, auraCapStatus
 -- auraCapStatus bitfield: 1 = buff bar full, 2 = debuff bar full
@@ -2115,7 +2103,7 @@ API.UNIT_GUID_EVENTS = {
     "UNIT_COMBAT_GUID",
 }
 
--- Spell heal event names (v2.26+, requires NP_EnableSpellHealEvents=1)
+-- Spell heal event names (v2.26+)
 -- Parameters: targetGuid, casterGuid, spellId, amount, isCritical, isPeriodic
 API.SPELL_HEAL_EVENTS = {
     "SPELL_HEAL_BY_SELF",   -- Player healed a target
@@ -2123,7 +2111,7 @@ API.SPELL_HEAL_EVENTS = {
     "SPELL_HEAL_ON_SELF",   -- Player was healed
 }
 
--- Spell energize event names (v2.26+, requires NP_EnableSpellEnergizeEvents=1)
+-- Spell energize event names (v2.26+)
 -- Parameters: targetGuid, casterGuid, spellId, powerType, amount, isPeriodic
 -- powerType: 0=mana, 1=rage, 2=focus, 3=energy, 4=happiness
 API.SPELL_ENERGIZE_EVENTS = {
@@ -2466,18 +2454,6 @@ function API.Initialize()
 
     -- Install UnitBuff/UnitDebuff spell ID hooks (when SuperWoW not available)
     InstallAuraSpellIdHooks()
-
-    -- Auto-enable required Nampower event CVars.
-    -- Nampower reads CVars at DLL load time, so changes take effect on next reload.
-    -- We set them now so every subsequent session works automatically.
-    if SetCVar and GetCVar then
-        local f = API.features
-
-        -- NP_EnableAuraCastEvents (v2.20+) - required for [debuffcapped], [mybuffcapped], overflow buff tracking
-        if f.hasAuraCastEvents and GetCVar("NP_EnableAuraCastEvents") ~= "1" then
-            SetCVar("NP_EnableAuraCastEvents", "1")
-        end
-    end
 end
 
 -- Clear caches (call on respec/spell change)
