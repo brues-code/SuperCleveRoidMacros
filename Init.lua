@@ -229,12 +229,12 @@ function CleveRoids.IsToggledBuffAbility(spellName)
     return CleveRoids._toggledBuffAbilities[spellName]
 end
 
--- I need to make a 2h modifier
 -- Maps easy-to-use weapon type names (e.g. Axes, Shields) to their inventory
 -- slot plus the locale-independent item class/subclass IDs that identify them
 -- (read via C_Item.GetItemInfoInstant). class 2 = Weapon, 4 = Armor (shields).
--- subClass is a set because the logical "Axes"/"Swords"/"Maces" types span both
--- the one-handed and two-handed weapon subclasses.
+-- subClass is a set: "Axes"/"Swords"/"Maces" span the one- and two-handed
+-- subclasses, the 1H/2H prefixed names pick one, and "1H"/"2H" are any weapon
+-- of that handedness.
 CleveRoids.WeaponTypeNames = {
     Daggers   = { slot = "MainHandSlot",      class = 2, subClass = { [15] = true } },
     Fists     = { slot = "MainHandSlot",      class = 2, subClass = { [13] = true } },
@@ -243,6 +243,17 @@ CleveRoids.WeaponTypeNames = {
     Staves    = { slot = "MainHandSlot",      class = 2, subClass = { [10] = true } },
     Maces     = { slot = "MainHandSlot",      class = 2, subClass = { [4] = true, [5] = true } },
     Polearms  = { slot = "MainHandSlot",      class = 2, subClass = { [6] = true } },
+    FishingPoles = { slot = "MainHandSlot",   class = 2, subClass = { [20] = true } },
+    ["1HAxes"]   = { slot = "MainHandSlot",   class = 2, subClass = { [0] = true } },
+    ["2HAxes"]   = { slot = "MainHandSlot",   class = 2, subClass = { [1] = true } },
+    ["1HSwords"] = { slot = "MainHandSlot",   class = 2, subClass = { [7] = true } },
+    ["2HSwords"] = { slot = "MainHandSlot",   class = 2, subClass = { [8] = true } },
+    ["1HMaces"]  = { slot = "MainHandSlot",   class = 2, subClass = { [4] = true } },
+    ["2HMaces"]  = { slot = "MainHandSlot",   class = 2, subClass = { [5] = true } },
+    ["1H"] = { slot = "MainHandSlot", class = 2,
+               subClass = { [0] = true, [4] = true, [7] = true, [13] = true, [15] = true } },
+    ["2H"] = { slot = "MainHandSlot", class = 2,
+               subClass = { [1] = true, [5] = true, [6] = true, [8] = true, [10] = true, [20] = true } },
     -- OH
     Daggers2  = { slot = "SecondaryHandSlot", class = 2, subClass = { [15] = true } },
     Fists2    = { slot = "SecondaryHandSlot", class = 2, subClass = { [13] = true } },
