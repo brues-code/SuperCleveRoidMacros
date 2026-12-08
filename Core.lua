@@ -94,13 +94,8 @@ _DeferStopFrame:Hide()
 
 function CleveRoids.DeferStopAttack()
     CleveRoids.CurrentSpell.autoAttack = false
-    CleveRoids.CurrentSpell.autoAttackLock = false
     _deferStartTime = GetTime()
-    -- Only toggle auto-attack OFF if it's currently active (avoid turning it ON)
-    local attackSlot = CleveRoids.GetProxyActionSlot(CleveRoids.Localized.Attack)
-    if attackSlot and CleveRoids.Hooks.IsCurrentAction(attackSlot) then
-        AttackTarget()
-    end
+    StopAttack()
     ClearTarget()
     _deferStopActive = true
     _DeferStopFrame:Show()
@@ -2586,29 +2581,15 @@ function CleveRoids.DoPetAction(action, msg)
     return false
 end
 
--- PERFORMANCE: Module-level action to avoid closure allocation per call
-local function _startAttackAction()
+-- Start melee auto-attack on the target, picking the nearest enemy when there is
+-- none or it is dead. ClassicAPI's StartAttack never toggles an attack off, so
+-- pressing again while swinging is safe.
+function CleveRoids.StartAttack()
     if not UnitExists("target") or CleveRoids.IsUnitDead("target") then TargetNearestEnemy() end
-    -- Ground truth is the real action-bar state, NOT the cached autoAttack flag.
-    -- The flag can drift stale-true (e.g. set optimistically after AttackTarget below,
-    -- or a target dying without PLAYER_LEAVE_COMBAT firing), which would make us wrongly
-    -- believe we're already swinging and skip the attack. Use the ORIGINAL API here:
-    -- the overridden global IsCurrentAction just echoes the cached flag for the attack
-    -- slot, so it can't detect drift. Fall back to the flag only if the slot is unknown.
-    local isAttacking = CleveRoids.CurrentSpell.autoAttack
-    local slot = CleveRoids.GetProxyActionSlot(CleveRoids.Localized.Attack)
-    if slot then
-        isAttacking = CleveRoids.Hooks.IsCurrentAction(slot) and true or false
-        CleveRoids.CurrentSpell.autoAttack = isAttacking
-    end
-    if not isAttacking and not CleveRoids.CurrentSpell.autoAttackLock and UnitExists("target") and UnitCanAttack("player", "target") then
-        CleveRoids.CurrentSpell.autoAttackLock = true
-        CleveRoids.autoAttackLockElapsed = GetTime()
-        AttackTarget()
-        -- FIX: Immediately set autoAttack flag so subsequent macro lines know attack started
-        -- Don't wait for PLAYER_ENTER_COMBAT event which has a delay
+    if UnitExists("target") and UnitCanAttack("player", "target") then
+        StartAttack()
+        -- Set now so later macro lines see it; PLAYER_ENTER_COMBAT comes later
         CleveRoids.CurrentSpell.autoAttack = true
-        -- FIX: Queue icon update so action bars reflect the new state
         if CleveRoidMacros.realtime == 0 then
             CleveRoids.QueueActionUpdate()
         end
@@ -2623,7 +2604,7 @@ function CleveRoids.DoConditionalStartAttack(msg)
     local parts = CleveRoids.splitStringIgnoringQuotes(msg)
     for i = 1, table.getn(parts) do
         -- We pass 'nil' for the hook, so DoWithConditionals does nothing if it fails to parse conditionals.
-        if CleveRoids.DoWithConditionals(parts[i], nil, CleveRoids.FixEmptyTarget, false, _startAttackAction) then
+        if CleveRoids.DoWithConditionals(parts[i], nil, CleveRoids.FixEmptyTarget, false, CleveRoids.StartAttack) then
             return true
         end
     end
@@ -3723,10 +3704,6 @@ function CleveRoids.OnUpdate(self)
     end
 
     -- The rest of this function handles time-based logic that must always run.
-    if CR.CurrentSpell.autoAttackLock and (time - CR.autoAttackLockElapsed) > refreshRate then
-        CR.CurrentSpell.autoAttackLock = false
-        CR.autoAttackLockElapsed = nil
-    end
 
     -- PERFORMANCE: Use next() directly instead of pairs() to avoid iterator allocation
     local Sequences = CR.Sequences
@@ -3785,12 +3762,6 @@ function PickupAction(slot)
     CleveRoids.ClearSlot(CleveRoids.actionSlots, slot)
     return CleveRoids.Hooks.PickupAction(slot)
 end
-
--- This alias outlived the override it was saved for: ClassicAPI now draws the
--- buttons, but DeferStopAttack and the auto-attack drift check still need the
--- unmodified global. They read the true current-action state, which the old
--- override could not report because it only echoed our cached flag.
-CleveRoids.Hooks.IsCurrentAction = IsCurrentAction
 
 local function IsAutoAttackSpell(spell)
     if not spell then return false end
@@ -4103,7 +4074,6 @@ end
 -- PLAYER_ENTER_COMBAT/PLAYER_LEAVE_COMBAT are for AUTO-ATTACK state (not actual combat)
 function CleveRoids.Frame:PLAYER_ENTER_COMBAT()
     CleveRoids.CurrentSpell.autoAttack = true
-    CleveRoids.CurrentSpell.autoAttackLock = false
     if CleveRoidMacros.realtime == 0 then
         CleveRoids.QueueActionUpdate()
     end
@@ -4111,7 +4081,6 @@ end
 
 function CleveRoids.Frame:PLAYER_LEAVE_COMBAT()
     CleveRoids.CurrentSpell.autoAttack = false
-    CleveRoids.CurrentSpell.autoAttackLock = false
 
     -- Full re-index after combat to refresh any items/bags that were skipped
     -- during combat for performance. Use a slight delay to avoid spam.
@@ -4194,7 +4163,6 @@ end
 
 function CleveRoids.Frame:PLAYER_TARGET_CHANGED()
     CleveRoids.CurrentSpell.autoAttack = false
-    CleveRoids.CurrentSpell.autoAttackLock = false
 
     -- Clear resist state when target changes
     CleveRoids.ClearResistState()

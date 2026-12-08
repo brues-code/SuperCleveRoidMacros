@@ -98,33 +98,11 @@ end
 
 -- Define original implementations before hooking them.
 -- This ensures we have a fallback for non-conditional use.
-local StartAttack = function(msg)
-    if not UnitExists("target") or CleveRoids.IsUnitDead("target") then TargetNearestEnemy() end
-    -- Check both event-based flag AND action bar state for reliable detection
-    local isAttacking = CleveRoids.CurrentSpell.autoAttack
-    if not isAttacking then
-        -- Fallback: check action bar state via IsCurrentAction
-        local slot = CleveRoids.GetProxyActionSlot(CleveRoids.Localized.Attack)
-        if slot and IsCurrentAction(slot) then
-            CleveRoids.CurrentSpell.autoAttack = true
-            isAttacking = true
-        end
-    end
-    if not isAttacking and not CleveRoids.CurrentSpell.autoAttackLock and UnitExists("target") and UnitCanAttack("player","target") then
-        CleveRoids.CurrentSpell.autoAttackLock = true
-        CleveRoids.autoAttackLockElapsed = GetTime()
-        AttackTarget()
-        -- FIX: Immediately set autoAttack flag so subsequent macro lines know attack started
-        -- Don't wait for PLAYER_ENTER_COMBAT event which has a delay
-        CleveRoids.CurrentSpell.autoAttack = true
-        -- FIX: Queue icon update so action bars reflect the new state
-        if CleveRoidMacros.realtime == 0 then
-            CleveRoids.QueueActionUpdate()
-        end
-    end
+local StartAttackCmd = function(msg)
+    CleveRoids.StartAttack()
 end
 
-local StopAttack = function(msg)
+local StopAttackCmd = function(msg)
     -- Deferred to next frame because CastSpellByName starts autoattack as a C++
     -- side-effect that hasn't settled yet — AttackTarget() toggle misses it.
     CleveRoids.DeferStopAttack()
@@ -139,10 +117,10 @@ end
 -- Register slash commands and assign original handlers.
 -- These will be hooked immediately after.
 SLASH_STARTATTACK1 = "/startattack"
-SlashCmdList.STARTATTACK = StartAttack
+SlashCmdList.STARTATTACK = StartAttackCmd
 
 SLASH_STOPATTACK1 = "/stopattack"
-SlashCmdList.STOPATTACK = StopAttack
+SlashCmdList.STOPATTACK = StopAttackCmd
 
 SLASH_STOPCASTING1 = "/stopcasting"
 SlashCmdList.STOPCASTING = SpellStopCasting
