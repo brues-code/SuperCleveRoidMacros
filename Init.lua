@@ -134,17 +134,6 @@ CleveRoids.dynamicCmds = {
     ["/applyoff"]     = true,
 }
 
--- Equipment swap queue system
-CleveRoids.equipmentQueue = {}
-CleveRoids.equipmentQueueLen = 0  -- PERFORMANCE: Track length to avoid table.getn() every frame
-CleveRoids.lastEquipTime = {}
-CleveRoids.lastGlobalEquipTime = 0
-CleveRoids.EQUIP_COOLDOWN = 1.5  -- Per-slot cooldown
-CleveRoids.EQUIP_GLOBAL_COOLDOWN = 0.5  -- Global cooldown
-
--- PERFORMANCE: Table pool for queue entries to reduce garbage collection
-CleveRoids.queueEntryPool = {}
-
 -- PERFORMANCE: Static buffer for action grouping to avoid per-call allocation
 CleveRoids._actionsToSlotsBuffer = {}
 CleveRoids._slotsBuffer = {}
