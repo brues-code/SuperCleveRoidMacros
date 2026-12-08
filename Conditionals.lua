@@ -2179,41 +2179,6 @@ end
 
 -- PERFORMANCE: Local function refs and reusable pattern for buff checking
 local _string_lower = string.lower
-local _string_gsub = string.gsub
-local _RANK_PATTERN = "%s*%(%s*Rank%s+%d+%s*%)"
-
--- PERFORMANCE: Simple cache for lowercase spell names (cleared periodically)
-local _spellNameCache = {}
-local _spellNameCacheSize = 0
-local _MAX_SPELL_CACHE = 200
-
-local function GetLowercaseSpellName(spellID)
-    local cached = _spellNameCache[spellID]
-    if cached then return cached end
-
-    local name = C_Spell.GetSpellName(spellID)
-    if not name then return nil end
-
-    -- Strip rank and lowercase
-    local baseName = _string_gsub(name, _RANK_PATTERN, "")
-    local lowerName = _string_lower(baseName)
-
-    -- Cache if not too large
-    if _spellNameCacheSize < _MAX_SPELL_CACHE then
-        _spellNameCache[spellID] = lowerName
-        _spellNameCacheSize = _spellNameCacheSize + 1
-    end
-
-    return lowerName
-end
-
--- Clear spell name caches (called periodically from Core.lua cleanup)
-function CleveRoids.ClearSpellNameCaches()
-    for k in pairs(_spellNameCache) do
-        _spellNameCache[k] = nil
-    end
-    _spellNameCacheSize = 0
-end
 
 -- Resolve one aura on `unit` straight from ClassicAPI. This is the source of truth
 -- for aura state: C_UnitAuras reads the unit's own descriptor, and its Aura::Source
@@ -2319,7 +2284,8 @@ function CleveRoids.ValidateAura(unit, args, isbuff)
                 if searchID then
                     match = (spellId == searchID)
                 elseif searchName then
-                    local lowerName = GetLowercaseSpellName(spellId)
+                    local name = C_Spell.GetSpellName(spellId)
+                    local lowerName = name and _string_lower(name)
                     match = (lowerName and lowerName == searchName)
                         and (not searchRank or C_Spell.GetSpellSubtext(spellId) == searchRank)
                 end

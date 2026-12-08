@@ -3372,9 +3372,6 @@ function CleveRoids.OnUpdate(self)
         CR._spellCacheCleanupCounter = (CR._spellCacheCleanupCounter or 0) + 1
         if CR._spellCacheCleanupCounter >= 12 then
             CR._spellCacheCleanupCounter = 0
-            if CR.ClearSpellNameCaches then
-                CR.ClearSpellNameCaches()
-            end
             if CR.ClearStripRankCache then
                 CR.ClearStripRankCache()
             end
