@@ -201,20 +201,29 @@ local function NormalizeCooldown(start, duration, enable)
     return remaining, duration, enable
 end
 
--- Item cooldown lookup. Equipment-slot numbers (1-19) query the inventory slot;
--- everything else resolves through ClassicAPI's GetItemCooldown, which takes an
--- item id/name directly (the item's ON_USE cooldown) with no bag/slot lookup.
+-- Item cooldown lookup. Equipment-slot numbers (1-19) query the inventory slot,
+-- and an item ID goes to ClassicAPI's GetItemCooldown (the item's ON_USE
+-- cooldown). That function returns 0, 0, 0 for a name, so a name is read from the
+-- slot the carried item is in.
 -- @param item: item ID (number), item name (string), or equipment slot (1-19)
 -- @return remainingSeconds, totalDuration, enabled
 function CleveRoids.GetItemCooldownCached(item)
     if not item then return 0, 0, 0 end
 
     local numericItem = tonumber(item)
-    if numericItem and numericItem >= 1 and numericItem <= 19 then
-        return NormalizeCooldown(GetInventoryItemCooldown("player", numericItem))
+    if numericItem then
+        if numericItem >= 1 and numericItem <= 19 then
+            return NormalizeCooldown(GetInventoryItemCooldown("player", numericItem))
+        end
+        return NormalizeCooldown(GetItemCooldown(numericItem))
     end
 
-    return NormalizeCooldown(GetItemCooldown(item))
+    local location = CleveRoids.FindItemLocation(item)
+    if not location then return 0, 0, 0 end
+    if location.type == "inventory" then
+        return NormalizeCooldown(GetInventoryItemCooldown("player", location.inventoryID))
+    end
+    return NormalizeCooldown(GetContainerItemCooldown(location.bag, location.slot))
 end
 
 --This table maps stat keys to the functions that retrieve their values.
@@ -3165,19 +3174,6 @@ end
 -- Returns: remainingSeconds, totalDuration, enabled
 -- PERFORMANCE: Uses CleveRoids.Items cache for O(1) lookup, with fallback for substring matches
 function CleveRoids.GetItemCooldown(item)
-  -- Helper to normalize cooldown values
-  local function _norm(s, d, e)
-    s = tonumber(s) or 0
-    d = tonumber(d) or 0
-    e = tonumber(e) or 0
-    if d <= 0 or s <= 0 then
-      return 0, 0, e
-    end
-    local rem = (s + d) - GetTime()
-    if rem < 0 then rem = 0 end
-    return rem, d, e
-  end
-
   -- Fast path: check cache first (O(1) lookup)
   local remaining, duration, enable = CleveRoids.GetItemCooldownCached(item)
   if duration > 0 or remaining > 0 then
@@ -3200,7 +3196,7 @@ function CleveRoids.GetItemCooldown(item)
       local name = C_Item.GetItemName({ equipmentSlotIndex = slot })
       if name and string.find(string.lower(name), itemLower, 1, true) then
         start, dur, en = GetInventoryItemCooldown("player", slot)
-        return _norm(start, dur, en)
+        return NormalizeCooldown(start, dur, en)
       end
     end
 
@@ -3212,7 +3208,7 @@ function CleveRoids.GetItemCooldown(item)
           local name = C_Item.GetItemName({ bagID = bag, slotIndex = slotIndex })
           if name and string.find(string.lower(name), itemLower, 1, true) then
             start, dur, en = GetContainerItemCooldown(bag, slotIndex)
-            return _norm(start, dur, en)
+            return NormalizeCooldown(start, dur, en)
           end
         end
       end
