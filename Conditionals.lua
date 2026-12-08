@@ -1452,37 +1452,16 @@ end
 function CleveRoids.CancelAura(auraName)
     auraName = string.lower(string.gsub(auraName, "_", " "))
 
-    -- Find the matching player buff's spell ID, then cancel it via ClassicAPI's
-    -- C_Spell.CancelSpellByID. SuperWoW exposes buff spell IDs directly;
-    -- otherwise use Nampower's raw aura-slot read (sees slots the UI filters out).
-    if CleveRoids.hasSuperwow then
-        local ix = 0
-        while true do
-            local aura_ix = GetPlayerBuff(ix, "HELPFUL")
-            ix = ix + 1
-            if aura_ix == -1 then break end
-            local bid = GetPlayerBuffID(aura_ix)
-            bid = (bid < -1) and (bid + 65536) or bid
-            if string.lower(C_Spell.GetSpellName(bid) or "") == auraName then
-                C_Spell.CancelSpellByID(bid)
-                return true
-            end
+    -- Find the player buff by name and cancel it by spell ID
+    local i = 1
+    while true do
+        local name, _, _, _, _, _, _, _, _, spellId = C_UnitAuras.UnitAura("player", i, "HELPFUL")
+        if not name then break end
+        if string.lower(name) == auraName then
+            C_Spell.CancelSpellByID(spellId)
+            return true
         end
-    end
-
-    -- Nampower raw aura-slot read (sees slots the UI filters out; also the
-    -- non-SuperWoW path). Runs after the SuperWoW visible scan above.
-    if _G.GetPlayerAuraDuration then
-        for slot = 0, 31 do
-            local spellId = _G.GetPlayerAuraDuration(slot)
-            if spellId and spellId > 0 then
-                local name = C_Spell.GetSpellName(spellId)
-                if name and string.lower(name) == auraName then
-                    C_Spell.CancelSpellByID(spellId)
-                    return true
-                end
-            end
-        end
+        i = i + 1
     end
 
     -- Overflow buffs: applied while buff-capped, no client aura slot - tracked
