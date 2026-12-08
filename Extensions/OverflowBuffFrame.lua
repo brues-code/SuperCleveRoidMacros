@@ -327,7 +327,7 @@ local function GetTargetOverflowBuffs()
     local targetGuid = CleveRoids.GetGUID("target")
     if not targetGuid then return results end
 
-    local trackingData, isPfUI = CleveRoids.GetAuraTrackingData(targetGuid)
+    local trackingData = CleveRoids.GetAuraTrackingData(targetGuid)
     if not trackingData then return results end
 
     -- Only show overflow for targets that are buff-capped (all 32 buff slots occupied).
@@ -379,7 +379,7 @@ local function GetTargetOverflowBuffs()
         local bestEntry = nil
         local bestRemaining = 0
         for casterGuid, auraData in pairs(casters) do
-            local startTime = isPfUI and auraData.startTime or auraData.start
+            local startTime = auraData.start
             if startTime and auraData.duration then
                 local remaining = auraData.duration + startTime - now
                 if remaining > bestRemaining then

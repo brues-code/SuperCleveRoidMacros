@@ -46,11 +46,6 @@ local API = CleveRoids.ClassicAPI
 -- VERSION DETECTION
 --------------------------------------------------------------------------------
 
--- Returns the encoded version number (X*10000 + Y*100 + Z), or 0 if absent.
-function API.GetVersionNumber()
-    return CLASSIC_API_VERSION or 0
-end
-
 -- Returns the loaded version as major, minor, patch (0, 0, 0 if absent).
 function API.GetVersion()
     local v = CLASSIC_API_VERSION or 0

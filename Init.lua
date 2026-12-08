@@ -14,7 +14,6 @@ CleveRoids.Hooks.GameTooltip = {}
 
 CleveRoids.Extensions          = CleveRoids.Extensions or {}
 CleveRoids.actionEventHandlers = {}
-CleveRoids.mouseOverResolvers  = {}
 
 CleveRoids.mouseoverUnit = CleveRoids.mouseoverUnit or nil
 CleveRoids.mouseOverUnit = nil
@@ -264,7 +263,6 @@ CleveRoids.hasUnitXP = pcall(UnitXP, "nop", "nop")
 
 -- Extended Nampower feature flags (populated by NampowerAPI.lua)
 CleveRoids.nampowerVersion = { major = 0, minor = 0, patch = 0 }
-CleveRoids.hasExtendedNampower = false  -- True if v2.12+ with new API functions
 
 -- Feature detection messages
 local function PrintFeatures()
@@ -338,18 +336,8 @@ initFrame:SetScript("OnEvent", function()
         local major, minor, patch = API.GetVersion()
         CleveRoids.nampowerVersion = { major = major, minor = minor, patch = patch }
 
-        -- Check for extended API (v2.12+)
-        CleveRoids.hasExtendedNampower = API.HasMinimumVersion(2, 12, 0)
-
-        -- Sync feature flags
-        if API.features then
-            CleveRoids.hasGetSpellRec = API.features.hasGetSpellRec
-            CleveRoids.hasGetItemStats = API.features.hasGetItemStats
-            CleveRoids.hasGetUnitData = API.features.hasGetUnitData
-            CleveRoids.hasEnhancedSpellFunctions = API.features.hasEnhancedSpellFunctions
-            -- v2.37+: CastSpellByName supports unit token strings as 2nd param
-            CleveRoids.hasCastSpellByNameUnitToken = API.features.hasCastSpellByNameUnitToken
-        end
+        -- v2.37+: CastSpellByName supports unit token strings as 2nd param
+        CleveRoids.hasCastSpellByNameUnitToken = API.features.hasCastSpellByNameUnitToken
 
         -- Initialize the API
         API.Initialize()

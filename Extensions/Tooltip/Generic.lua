@@ -799,12 +799,3 @@ function CleveRoids.IsItemEquipped(text, inventoryId)
 
     return false
 end
-
-local Extension = CleveRoids.RegisterExtension("Generic_show")
-Extension.RegisterEvent("SPELLS_CHANGED", "SPELLS_CHANGED")
-
-function Extension.OnLoad()
-end
-
-function Extension.SPELLS_CHANGED()
-end

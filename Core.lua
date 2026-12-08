@@ -3891,7 +3891,6 @@ FrameUtil.RegisterFrameForEvents(CleveRoids.Frame, {
     "PLAYER_LOGIN",
     "ADDON_LOADED",
     "PLAYER_LOGOUT",
-    "PLAYER_LEAVING_WORLD",
     "PLAYER_ENTERING_WORLD",
     "UPDATE_MACROS",
     "SPELLS_CHANGED",
@@ -4006,18 +4005,9 @@ function CleveRoids.Frame:PLAYER_LOGOUT()
     end
 end
 
-function CleveRoids.Frame:PLAYER_LEAVING_WORLD()
-    -- FIX: Only set loading flag, don't unregister events
-    -- PLAYER_LEAVING_WORLD fires for both logout AND zone transitions
-    -- We need to stay alive for zone transitions; PLAYER_LOGOUT handles actual logout
-    CleveRoids.isLoading = true
-end
-
 -- FIX: Handle zone transitions (instance entry, etc.)
 -- Refresh action button state after loading screen completes
 function CleveRoids.Frame:PLAYER_ENTERING_WORLD()
-    CleveRoids.isLoading = false
-
     -- Skip if not yet initialized
     if not CleveRoids.ready then return end
 
@@ -4582,11 +4572,6 @@ CleveRoids.RegisterActionEventHandler = function(fn)
     end
 end
 
-CleveRoids.RegisterMouseOverResolver = function(fn)
-    if type(fn) == "function" then
-        table.insert(CleveRoids.mouseOverResolvers, fn)
-    end
-end
 
 CleverMacro = true
 
@@ -5068,7 +5053,7 @@ SlashCmdList["CLEVEROID"] = function(msg)
 
             for spellName, casters in pairs(spellNames) do
                 for casterGuid, auraData in pairs(casters) do
-                    local startTime = isPfUI and auraData.startTime or auraData.start
+                    local startTime = auraData.start
                     if startTime and auraData.duration then
                         local remaining = auraData.duration + startTime - now
                         if remaining > 0 then

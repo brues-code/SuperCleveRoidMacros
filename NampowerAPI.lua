@@ -60,11 +60,7 @@ end
 local VERSION_REQUIREMENTS = {
     SpellQueue                 = { 2, 0, 0, "QueueSpellByName" },
     GetCurrentCastingInfo      = { 2, 0, 0, "GetCurrentCastingInfo" },
-    GetSpellRec                = { 2, 8, 0, "GetSpellRec" },
-    GetItemStats               = { 2, 8, 0, "GetItemStats" },
-    GetUnitData                = { 2, 8, 0, "GetUnitData" },
     GetUnitField               = { 2, 8, 0, "GetUnitField" },
-    EnhancedSpellFunctions     = { 2, 12, 0 },
     FindPlayerItemSlot         = { 2, 18, 0, "FindPlayerItemSlot" },
     GetCastInfo                = { 2, 18, 0, "GetCastInfo" },
     GetSpellIdCooldown         = { 2, 18, 0, "GetSpellIdCooldown" },
@@ -97,9 +93,6 @@ do
     local f = API.features
     f.hasNampower = HasFeature("SpellQueue")
     f.hasGetCurrentCastingInfo = HasFeature("GetCurrentCastingInfo")
-    f.hasGetSpellRec = HasFeature("GetSpellRec")
-    f.hasGetItemStats = HasFeature("GetItemStats")
-    f.hasGetUnitData = HasFeature("GetUnitData")
     f.hasGetUnitField = HasFeature("GetUnitField")
     f.hasFindPlayerItemSlot = HasFeature("FindPlayerItemSlot")
     f.hasGetCastInfo = HasFeature("GetCastInfo")
@@ -112,15 +105,6 @@ do
     f.hasCastSpellByNameUnitToken = HasFeature("CastSpellByNameUnitToken")
     f.hasUnitGuidEvents = HasFeature("UnitGuidEvents")
     f.hasKeyEvents = HasFeature("KeyEvents")
-
-    -- Enhanced spell functions: verify by testing
-    f.hasEnhancedSpellFunctions = HasFeature("EnhancedSpellFunctions")
-    if f.hasEnhancedSpellFunctions and GetSpellTexture then
-        local success, result = pcall(function()
-            return GetSpellTexture("Attack")
-        end)
-        f.hasEnhancedSpellFunctions = success and (result ~= nil)
-    end
 end
 
 --------------------------------------------------------------------------------

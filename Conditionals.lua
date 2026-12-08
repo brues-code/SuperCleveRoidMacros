@@ -78,14 +78,6 @@ function CleveRoids.GetCachedCooldown(name, ignoreGCD)
     return CleveRoids._GetCooldownUncached(name, ignoreGCD)
 end
 
--- No-ops for compatibility
-function CleveRoids.ClearFrameCache() end
-function CleveRoids.TrackButtonPress() end
-function CleveRoids.GetCacheStats() return nil end
-function CleveRoids.SetCacheTTL(ms) end
-function CleveRoids.SetMacroThrottle(ms) end
-function CleveRoids.GetMacroThrottle() return 0 end
-
 -- ============================================================================
 -- PERFORMANCE: Unified item location lookup using CleveRoids.Items cache
 -- Returns: { type="inventory"|"bag", inventoryID=N } or { type="bag", bag=N, slot=N }
@@ -657,9 +649,6 @@ CleveRoids.OverflowBuffs = {}
 -- All-caster aura duration tracking (from AURA_CAST events)
 -- Tracks buff/debuff durations from ANY caster, not just player
 -- Structure: [targetGuid][spellName][casterGuid] = { start, duration, spellId }
--- Aligned with pfUI's allAuraCasts multi-caster architecture
--- When pfUI 7.6+ is active, this table is unused — GetAuraTrackingData() reads
--- from pfUI.libdebuff_all_auras instead (which has full downrank protection).
 CleveRoids.AllCasterAuraTracking = {}
 
 -- Tracks spells that libdebuff has identified as downrank-blocked for the current target.
@@ -667,23 +656,9 @@ CleveRoids.AllCasterAuraTracking = {}
 -- Structure: [targetGuid][spellName] = { castRank, activeRank, time }
 CleveRoids.DownrankBlocked = CleveRoids.DownrankBlocked or {}
 
--- Unified accessor: returns per-spell caster table for a target GUID.
--- When pfUI 7.6+ is active, reads from pfUI.libdebuff_all_auras (field: .startTime)
--- and translates to our field names (.start). Falls back to AllCasterAuraTracking.
--- Returns: targetData table [spellName][casterGuid] = {...}, or nil
--- usePfUI: true if the returned data uses pfUI field names (.startTime instead of .start)
+-- Per-spell caster table for a target GUID: [spellName][casterGuid] = {...}, or nil
 function CleveRoids.GetAuraTrackingData(targetGuid)
-    if not targetGuid then return nil, false end
-
-    local data = CleveRoids.AllCasterAuraTracking[targetGuid]
-    if data then return data, false end
-    return nil, false
-end
-
--- Read start time from an aura entry (handles pfUI .startTime vs our .start)
-local function AuraStart(auraData, isPfUI)
-    if isPfUI then return auraData.startTime end
-    return auraData.start
+    return targetGuid and CleveRoids.AllCasterAuraTracking[targetGuid]
 end
 
 -- Helper to get time remaining from all-caster tracking (by spellId)
@@ -691,7 +666,7 @@ end
 -- Reads from pfUI.libdebuff_all_auras when pfUI 7.6+ is active.
 function CleveRoids.GetAllCasterAuraTimeRemaining(targetGuid, spellId)
     if not targetGuid or not spellId then return nil end
-    local targetData, isPfUI = CleveRoids.GetAuraTrackingData(targetGuid)
+    local targetData = CleveRoids.GetAuraTrackingData(targetGuid)
     if not targetData then return nil end
 
     local spellName = C_Spell.GetSpellName(spellId)
@@ -706,7 +681,7 @@ function CleveRoids.GetAllCasterAuraTimeRemaining(targetGuid, spellId)
     -- Always check player's own entry first
     if playerGuid and casters[playerGuid] then
         local auraData = casters[playerGuid]
-        local startTime = AuraStart(auraData, isPfUI)
+        local startTime = auraData.start
         if startTime and auraData.duration then
             local remaining = auraData.duration + startTime - now
             if remaining > 0 then return remaining end
@@ -718,7 +693,7 @@ function CleveRoids.GetAllCasterAuraTimeRemaining(targetGuid, spellId)
 
     -- Shared aura: return any active caster's entry
     for _, auraData in pairs(casters) do
-        local startTime = AuraStart(auraData, isPfUI)
+        local startTime = auraData.start
         if startTime and auraData.duration then
             local remaining = auraData.duration + startTime - now
             if remaining > 0 then return remaining end
@@ -932,8 +907,6 @@ local function OnAuraCastOther(spellId, casterGuid, targetGuid, effect, effectAu
     local now = GetTime()
 
     -- Store aura duration for all-caster tracking (even without auraCapStatus)
-    -- When pfUI enhanced is active, pfUI writes to pfUI.libdebuff_all_auras with
-    -- full downrank protection — we read from that table via GetAuraTrackingData().
     if spellId and durationMs and durationMs > 0 then
         local spellName = C_Spell.GetSpellName(spellId)
         if spellName then
@@ -1383,15 +1356,6 @@ end
 
 -- ============================================================================
 
--- pfUI debuff time helper (Vanilla 1.12.1 / Lua 5.0 safe)
-local function PFUI_HasLibDebuff()
-  return type(pfUI) == "table"
-     and type(pfUI.api) == "table"
-     and type(pfUI.api.libdebuff) == "table"
-     and type(pfUI.api.libdebuff.UnitDebuff) == "function"
-end
-
--- ============================================================================
 -- PENDING DEBUFF CAST DETECTION
 -- ============================================================================
 -- Prevents double-application when spamming [nodebuff] macros with spell queue.
