@@ -4154,12 +4154,12 @@ CleveRoids.Keywords = {
     end,
 
     -- [inbag:Item] — true if item exists in bags or equipped
-    -- [inbag:Item<12] — true if bag count of Item is less than 12
+    -- [inbag:Item<12] — true if fewer than 12 are carried (bags, equipped, keyring)
     -- Supports multi-value: [inbag:Item1/Item2 inbag:Item3] = (Item1 OR Item2) AND Item3
     inbag = function(conditionals)
         return Multi(conditionals.inbag, function(v)
             if type(v) == "table" and v.operator and v.amount then
-                local count = CleveRoids.GetLiveItemCount(v.name)
+                local count = C_Item.GetItemCount(tonumber(v.name) or v.name)
                 local cmp = CleveRoids.comparators[v.operator]
                 if not cmp then return false end
                 return cmp(count, v.amount)
@@ -4174,7 +4174,7 @@ CleveRoids.Keywords = {
     noinbag = function(conditionals)
         return NegatedMulti(conditionals.noinbag, function(v)
             if type(v) == "table" and v.operator and v.amount then
-                local count = CleveRoids.GetLiveItemCount(v.name)
+                local count = C_Item.GetItemCount(tonumber(v.name) or v.name)
                 local cmp = CleveRoids.comparators[v.operator]
                 if not cmp then return true end
                 return not cmp(count, v.amount)

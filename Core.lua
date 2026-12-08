@@ -284,29 +284,6 @@ function CleveRoids.GetReagentCount(itemId)
   return total
 end
 
--- Live bag scan for item count, bypassing Items cache to avoid stale counts
--- during bag moves (especially backpack ↔ other bag transitions)
-function CleveRoids.GetLiveItemCount(itemName)
-  if not itemName or itemName == "" then return 0 end
-  -- Escape Lua pattern special chars in item name to avoid crashes
-  local wantLower = string.lower(itemName)
-  local total = 0
-  for bag = 0, 4 do
-    local slots = GetContainerNumSlots(bag) or 0
-    for slot = 1, slots do
-      local id = C_Container.GetContainerItemID(bag, slot)
-      if id then
-        local name = C_Item.GetItemNameByID(id)
-        if name and string.lower(name) == wantLower then
-          local _, count = GetContainerItemInfo(bag, slot)
-          total = total + (count or 0)
-        end
-      end
-    end
-  end
-  return total
-end
-
 -- Power cost and (first) reagent for a spellbook slot, read from Spell.dbc via
 -- ClassicAPI -- no GameTooltip scan, no locale-dependent string parsing. Pass
 -- spellId to skip the slot->id resolution when the caller already has it.
@@ -1063,33 +1040,17 @@ function CleveRoids.ExecuteMacroByName(name)
         CleveRoids.Print("|cff00ffff[MacroRef]|r ExecuteMacroByName called with: '" .. name .. "'")
     end
 
-    local body
     local source = nil
 
     -- Check if input is a numeric index (e.g., "19" or 19)
     local numericIndex = tonumber(name)
 
-    -- 1) Try Blizzard macro (by index or name)
-    if numericIndex then
-        -- Numeric index - get body directly (supports character macros 19-36)
-        local _n, _tex, b = GetMacroInfo(numericIndex)
-        if b and b ~= "" then
-            body = b
-            source = "Blizzard (index " .. numericIndex .. ")"
-        end
+    -- 1) Blizzard macro, by index or name
+    local body = GetMacroBody(numericIndex or name)
+    if body and body ~= "" then
+        source = "Blizzard"
     else
-        -- String name - look up by name
-        local id = GetMacroIndexByName(name)
-        if CleveRoids.macroRefDebug then
-            CleveRoids.Print("|cff888888[MacroRef]|r GetMacroIndexByName('" .. name .. "') = " .. tostring(id))
-        end
-        if id and id ~= 0 then
-            local _n, _tex, b = GetMacroInfo(id)
-            if b and b ~= "" then
-                body = b
-                source = "Blizzard (slot " .. id .. ")"
-            end
-        end
+        body = nil
     end
 
     -- 2) SuperMacro's Super macros (by name only, not index)
@@ -3793,27 +3754,8 @@ if not CleveRoids.RunMacroHooked then
             return CleveRoids.Hooks.RunMacro(indexOrName)
         end
 
-        -- Resolve macro index
-        local macroIndex
-        if type(indexOrName) == "number" then
-            macroIndex = indexOrName
-        elseif type(indexOrName) == "string" then
-            -- Could be a name or a numeric string
-            local num = tonumber(indexOrName)
-            if num then
-                macroIndex = num
-            else
-                macroIndex = GetMacroIndexByName(indexOrName)
-            end
-        end
-
-        if not macroIndex or macroIndex == 0 then
-            -- Fallback to original if we can't resolve
-            return CleveRoids.Hooks.RunMacro(indexOrName)
-        end
-
-        -- Get macro body
-        local name, icon, body = GetMacroInfo(macroIndex)
+        -- Index, numeric string or name
+        local body = indexOrName and GetMacroBody(tonumber(indexOrName) or indexOrName)
         if not body or body == "" then
             return CleveRoids.Hooks.RunMacro(indexOrName)
         end
@@ -3825,7 +3767,7 @@ if not CleveRoids.RunMacroHooked then
         -- within a frame and is cleared by OnUpdate
 
         if CleveRoids.macroRefDebug then
-            CleveRoids.Print("|cff00ff00[RunMacro Hook]|r Executing macro '" .. (name or macroIndex) .. "' via CleveRoids")
+            CleveRoids.Print("|cff00ff00[RunMacro Hook]|r Executing macro '" .. tostring(indexOrName) .. "' via CleveRoids")
         end
 
         -- Execute through our system
