@@ -116,7 +116,8 @@ API references are line numbers into `C:\Git\ClassicAPI\docs\API.md`.
   Simplifies `[known]`, `[usable]`, range checks.
 - **Done:** the Slam-slot and `[spellcasttime]` tooltip scans read
   `C_Spell.GetSpellInfo(name).castTime` (the player's cast time since v1.17.0).
-  Left: the `[gcd]` fallback scan; ClassicAPI has no GCD field to replace it.
+  `[gcd]` reads Nampower's GCD-category timer alone; the spellbook fallback scan
+  is gone. `isOnGCD` is no substitute: it depends on the spell probed.
 
 ### 5. `C_Timer.After` / `NewTicker` (+ coroutines)
 - **API:** `API.md:8008+`.
