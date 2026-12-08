@@ -1047,23 +1047,16 @@ local auraCastFrame = CreateFrame("Frame", "CleveRoidsAuraCastFrame")
 -- Register for events on PLAYER_ENTERING_WORLD (after CVars are applied)
 auraCastFrame:RegisterEvent("PLAYER_ENTERING_WORLD")
 auraCastFrame:SetScript("OnEvent", function()
-    local API = CleveRoids.NampowerAPI
     if event == "PLAYER_ENTERING_WORLD" then
-        -- Check for aura cast events (v2.20+)
-        if API and API.features and API.features.hasAuraCastEvents then
-            this:RegisterEvent("AURA_CAST_ON_SELF")
-            this:RegisterEvent("AURA_CAST_ON_OTHER")
+        this:RegisterEvent("AURA_CAST_ON_SELF")
+        this:RegisterEvent("AURA_CAST_ON_OTHER")
 
-            -- Register removal events for instant AllCasterAuraTracking cleanup
-            this:RegisterEvent("BUFF_REMOVED_OTHER")
-            this:RegisterEvent("DEBUFF_REMOVED_OTHER")
-        end
+        -- Register removal events for instant AllCasterAuraTracking cleanup
+        this:RegisterEvent("BUFF_REMOVED_OTHER")
+        this:RegisterEvent("DEBUFF_REMOVED_OTHER")
 
-        -- Check for aura duration update events (v2.30+)
-        if API and API.features and API.features.hasAuraDurationEvents then
-            this:RegisterEvent("BUFF_UPDATE_DURATION_SELF")
-            this:RegisterEvent("DEBUFF_UPDATE_DURATION_SELF")
-        end
+        this:RegisterEvent("BUFF_UPDATE_DURATION_SELF")
+        this:RegisterEvent("DEBUFF_UPDATE_DURATION_SELF")
 
     elseif event == "BUFF_UPDATE_DURATION_SELF" or event == "DEBUFF_UPDATE_DURATION_SELF" then
         -- v2.30+: Player aura duration was refreshed
@@ -5519,27 +5512,13 @@ CleveRoids.Keywords = {
         return not IsOutdoors()
     end,
 
-    -- [rooted] - Player is currently rooted (Nampower v2.36+)
+    -- [rooted] - Player is currently rooted (Nampower)
     rooted = function(conditionals)
-        if not CleveRoids.NampowerAPI.features.hasPlayerIsRooted then
-            if not CleveRoids._rootedErrorShown then
-                DEFAULT_CHAT_FRAME:AddMessage("|cffff0000[SuperCleveRoidMacros]|r The [rooted] conditional requires Nampower v2.36.0 or newer.", 1, 0.5, 0.5)
-                CleveRoids._rootedErrorShown = true
-            end
-            return false
-        end
         return PlayerIsRooted() == 1
     end,
 
-    -- [norooted] - Player is NOT rooted (Nampower v2.36+)
+    -- [norooted] - Player is NOT rooted (Nampower)
     norooted = function(conditionals)
-        if not CleveRoids.NampowerAPI.features.hasPlayerIsRooted then
-            if not CleveRoids._rootedErrorShown then
-                DEFAULT_CHAT_FRAME:AddMessage("|cffff0000[SuperCleveRoidMacros]|r The [rooted] conditional requires Nampower v2.36.0 or newer.", 1, 0.5, 0.5)
-                CleveRoids._rootedErrorShown = true
-            end
-            return false
-        end
         return PlayerIsRooted() ~= 1
     end,
 
@@ -5801,7 +5780,6 @@ CleveRoids.Keywords = {
     end,
 
     queuedspell = function(conditionals)
-        if not CleveRoids.hasNampower then return false end
         if not CleveRoids.queuedSpell then return false end
 
         -- If no specific spell name provided, check if ANY spell is queued
@@ -5819,7 +5797,6 @@ CleveRoids.Keywords = {
     end,
 
     noqueuedspell = function(conditionals)
-        if not CleveRoids.hasNampower then return false end
 
         -- If no specific spell name, check if NO spell is queued
         if not conditionals.noqueuedspell or (type(conditionals.noqueuedspell) == "table" and table.getn(conditionals.noqueuedspell) == 0) then
@@ -6979,7 +6956,6 @@ CleveRoids.Keywords = {
 
     -- queued / noqueued → queuedspell / noqueuedspell (saves 5/7 chars)
     queued = function(conditionals)
-        if not CleveRoids.hasNampower then return false end
         if not CleveRoids.queuedSpell then return false end
         if not conditionals.queued or (type(conditionals.queued) == "table" and table.getn(conditionals.queued) == 0) then
             return true
@@ -6992,7 +6968,6 @@ CleveRoids.Keywords = {
         end)
     end,
     noqueued = function(conditionals)
-        if not CleveRoids.hasNampower then return false end
         if not conditionals.noqueued or (type(conditionals.noqueued) == "table" and table.getn(conditionals.noqueued) == 0) then
             return CleveRoids.queuedSpell == nil
         end

@@ -265,7 +265,6 @@ CleveRoids.WeaponTypeNames = {
 }
 
 -- Detect available features
-CleveRoids.hasNampower = (QueueSpellByName ~= nil)
 CleveRoids.hasUnitXP = pcall(UnitXP, "nop", "nop")
 
 -- Extended Nampower feature flags (populated by NampowerAPI.lua)
@@ -275,13 +274,9 @@ CleveRoids.nampowerVersion = { major = 0, minor = 0, patch = 0 }
 local function PrintFeatures()
     local features = {}
     if CleveRoids.hasSuperwow then table.insert(features, "SuperWoW") end
-    if CleveRoids.hasNampower then
-        local ver = CleveRoids.nampowerVersion
-        if ver.major > 0 then
-            table.insert(features, string.format("Nampower v%d.%d.%d", ver.major, ver.minor, ver.patch))
-        else
-            table.insert(features, "Nampower")
-        end
+    local ver = CleveRoids.nampowerVersion
+    if ver.major > 0 then
+        table.insert(features, string.format("Nampower v%d.%d.%d", ver.major, ver.minor, ver.patch))
     end
     if CleveRoids.hasUnitXP then table.insert(features, "UnitXP") end
     if CleveRoids.hasTurtle then table.insert(features, "Turtle") end
@@ -341,9 +336,6 @@ initFrame:SetScript("OnEvent", function()
         -- Get version info
         local major, minor, patch = API.GetVersion()
         CleveRoids.nampowerVersion = { major = major, minor = minor, patch = patch }
-
-        -- v2.37+: CastSpellByName supports unit token strings as 2nd param
-        CleveRoids.hasCastSpellByNameUnitToken = API.features.hasCastSpellByNameUnitToken
 
         -- Initialize the API
         API.Initialize()

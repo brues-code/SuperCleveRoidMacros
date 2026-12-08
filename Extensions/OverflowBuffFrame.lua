@@ -796,9 +796,7 @@ ext.OnLoad = function()
     ext.RegisterEvent("RAID_ROSTER_UPDATE", "OnGroupChanged")
     ext.RegisterEvent("PLAYER_DEAD", "OnPlayerDead")
 
-    if CleveRoids.hasNampower then
-        ext.RegisterEvent("AURA_CAST_ON_SELF", "OnAuraCast")
-    end
+    ext.RegisterEvent("AURA_CAST_ON_SELF", "OnAuraCast")
 
     -- Shared OnUpdate frame
     updateFrame = CreateFrame("Frame")

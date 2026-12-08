@@ -186,12 +186,12 @@ requirementCheckFrame:SetScript("OnEvent", function()
         if not hasNampower then
             CleveRoids.Print("|cFFFF9900WARNING:|r |cFF00FFFFAvitasia's Nampower v3.0.0+|r is required:")
             CleveRoids.Print("https://github.com/brues-code/nampower")
-            CleveRoids.Print("Many features will be unavailable without Nampower.")
+            CleveRoids.Print("The addon does not work without it.")
         elseif not hasNampower30 then
             local major, minor, patch = CleveRoids.NampowerAPI.GetVersion()
             CleveRoids.Print(format("|cFFFF9900WARNING:|r |cFF00FFFFNampower v3.0.0+|r is required (you have v%d.%d.%d):", major, minor, patch))
             CleveRoids.Print("https://github.com/brues-code/nampower")
-            CleveRoids.Print("Some features may be unavailable with this version.")
+            CleveRoids.Print("The addon does not work on this version -- update Nampower.")
         end
         if not hasUnitXP then
             CleveRoids.Print("|cFFFF9900WARNING:|r |cFF00FFFFKonaka's UnitXP_SP3|r is required:")
@@ -2012,7 +2012,7 @@ function CleveRoids.DoWithConditionals(msg, hook, fixEmptyTargetFunc, targetBefo
         end
     end
 
-    if conditionals.target ~= nil and targetBeforeAction and not (action == CastSpellByName and (CleveRoids.hasSuperwow or CleveRoids.hasCastSpellByNameUnitToken)) then
+    if conditionals.target ~= nil and targetBeforeAction and action ~= CastSpellByName then
         if not UnitIsUnit("target", conditionals.target) then
             if SpellIsTargeting() then
                 SpellStopCasting()
@@ -2118,7 +2118,7 @@ function CleveRoids.DoWithConditionals(msg, hook, fixEmptyTargetFunc, targetBefo
                 else
                     CastSpellNoToggle(castMsg)
                 end
-            elseif (CleveRoids.hasSuperwow or CleveRoids.hasCastSpellByNameUnitToken) and conditionals.target and origTarget then
+            elseif conditionals.target and origTarget then
                 CastSpellByName(castMsg, conditionals.target)
             else
                 CastSpellByName(castMsg)
@@ -2582,10 +2582,7 @@ function CleveRoids.StopChanneling()
     local API = CleveRoids.NampowerAPI
 
     -- Nothing was sent: nampower is absent or predates ChannelStopCastingNextTick.
-    if not API.StopChannelNextTick() then
-        warnStopChanneling("version", "requires Nampower v2.18.0 or newer")
-        return false
-    end
+    API.StopChannelNextTick()
 
     -- The call went through, but nampower only acts on it while channel
     -- queueing is on, so the channel would run to completion regardless.
@@ -2672,19 +2669,8 @@ end
 
 -- Resolve an EQUIPPED inventory slot (1-19) holding the item, or nil.
 -- C_Item.UseItemByName only searches bags, so equipped-only items (trinkets,
--- weapons) must be fired via their slot. Prefer nampower's fast lookup; fall
--- back to a manual scan for clients without FindPlayerItemSlot (< v2.18).
+-- weapons) must be fired via their slot. Scans the slots by ID or name.
 local function FindEquippedItemSlot(msg, itemId)
-    local API = CleveRoids.NampowerAPI
-    if type(API) == "table" and API.FindItemFast then
-        local info = API.FindItemFast(itemId or msg)
-        if info and info.inventoryID then return info.inventoryID end
-        -- Found only in bags (or not at all) -> not an equipped-only item.
-        if info then return nil end
-    end
-    -- Fallback scan of equipped slots by ID or name, read straight from each
-    -- slot via ClassicAPI (GetInventoryItemID / C_Item.GetItemNameByID) -- no
-    -- link string built, no "item:"/"|h[..]|h" parse. Slots are 1-19.
     local wantLower = (not itemId) and string_lower(msg) or nil
     for slot = 1, 19 do
         local id = GetInventoryItemID("player", slot)
@@ -3552,25 +3538,17 @@ if QueueSpellByName then
     CleveRoids.Frame:RegisterEvent("SPELL_QUEUE_EVENT")
 end
 
--- Nampower v2.41+: keyboard input events for [keydown:X] conditional
-if CleveRoids.NampowerAPI.features.hasKeyEvents then
-    FrameUtil.RegisterFrameForEvents(CleveRoids.Frame, { "KEY_DOWN", "KEY_UP" })
-end
+-- Nampower keyboard input events for the [keydown:X] conditional
+FrameUtil.RegisterFrameForEvents(CleveRoids.Frame, { "KEY_DOWN", "KEY_UP" })
 
--- The unit state streams that drive icon refresh: GUID events when Nampower
--- provides them (v2.39+, one event per unit change rather than one per token),
--- else the stock per-token events, plus ClassicAPI's UNIT_TARGET, which keeps
+-- The unit state streams that drive icon refresh: Nampower's GUID events (one
+-- event per unit change rather than one per token), plus ClassicAPI's UNIT_TARGET, which keeps
 -- [targeting:X], [@targettarget] and [@focustarget] icons current when a unit
 -- swaps targets. These cannot become RegisterUnitEvent calls -- the handlers
 -- ignore the unit and refresh every macro, because a conditional may name any
 -- unit ([@party3,hp:<50], @focus, @mouseover), so narrowing the token set would
 -- leave those icons stale.
-local unitStreamEvents
-if CleveRoids.NampowerAPI.features.hasUnitGuidEvents then
-    unitStreamEvents = { "UNIT_AURA_GUID", "UNIT_HEALTH_GUID", "UNIT_MANA_GUID", "UNIT_RAGE_GUID", "UNIT_ENERGY_GUID", "UNIT_TARGET" }
-else
-    unitStreamEvents = { "UNIT_AURA", "UNIT_HEALTH", "UNIT_POWER", "UNIT_TARGET" }
-end
+local unitStreamEvents = { "UNIT_AURA_GUID", "UNIT_HEALTH_GUID", "UNIT_MANA_GUID", "UNIT_RAGE_GUID", "UNIT_ENERGY_GUID", "UNIT_TARGET" }
 
 -- They do fire continuously for every unit in range, and in realtime mode their
 -- handlers have nothing to add: the OnUpdate refreshes on every throttled tick.
@@ -4603,14 +4581,6 @@ SlashCmdList["CLEVEROID"] = function(msg)
     -- auradebug (debug all-caster aura tracking)
     if cmd == "auradebug" or cmd == "bufftracking" then
         CleveRoids.Print("=== All-Caster Aura Tracking Debug ===")
-
-        -- Check Nampower version
-        local API = CleveRoids.NampowerAPI
-        if API and API.features then
-            CleveRoids.Print("Nampower hasAuraCastEvents: " .. tostring(API.features.hasAuraCastEvents))
-        else
-            CleveRoids.Print("|cffff0000Nampower API not available|r")
-        end
 
         -- Show tracking data for current target/mouseover
         CleveRoids.Print(" ")
