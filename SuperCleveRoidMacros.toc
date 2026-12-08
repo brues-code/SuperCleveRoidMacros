@@ -6,7 +6,6 @@
 ## OptionalDeps: ClassicFocus, FocusFrame, pfUI, SuperMacro, Bongos_ActionBar, Cursive, XPerl, LunaUnitFrames, DragonflightReloaded, -Dragonflight3
 ## SavedVariables: CleveRoidMacros, CleveRoids_ImmunityData
 ## LoadSavedVariablesFirst: 1
-Localization.lua
 Init.lua
 NampowerAPI.lua
 ClassicAPI.lua

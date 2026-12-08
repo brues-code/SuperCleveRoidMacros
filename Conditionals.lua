@@ -2406,11 +2406,18 @@ function CleveRoids.ValidateHpLost(unit, operator, amount)
     return false
 end
 
+-- CreatureType.dbc ids by English name, so [type:Beast] matches on any client
+local CREATURE_TYPE_IDS = {
+    beast = 1, dragonkin = 2, demon = 3, elemental = 4, giant = 5, undead = 6,
+    humanoid = 7, critter = 8, mechanical = 9, ["not specified"] = 10, totem = 11,
+}
+
 -- Checks whether the given creatureType is the same as the target's creature type
 -- creatureType: The type to check
 -- target: The target's unitID
 -- returns: True or false
 -- remarks: Allows for both localized and unlocalized type names
+
 function CleveRoids.ValidateCreatureType(creatureType, target)
     if not target then return false end
     local targetType = UnitCreatureType(target)
@@ -2425,9 +2432,7 @@ function CleveRoids.ValidateCreatureType(creatureType, target)
     elseif ct == cl then
         return true
     end
-    if ct == "boss" then creatureType = "worldboss" end
-    local englishType = CleveRoids.Localized.CreatureTypes[targetType]
-    return ct == string.lower(targetType) or creatureType == englishType
+    return ct == string.lower(targetType) or CREATURE_TYPE_IDS[ct] == UnitCreatureTypeID(target)
 end
 
 -- TODO: Look into https://github.com/Stanzilla/WoWUIBugs/issues/47 if needed

@@ -13,6 +13,13 @@ CleveRoids.Hooks             = CleveRoids.Hooks      or {}
 CleveRoids.Hooks.GameTooltip = {}
 
 CleveRoids.Extensions          = CleveRoids.Extensions or {}
+
+-- Client-language names of the auto-attack spells, read from Spell.dbc
+CleveRoids.Localized = {
+    Attack   = C_Spell.GetSpellName(6603),
+    AutoShot = C_Spell.GetSpellName(75),
+    Shoot    = C_Spell.GetSpellName(5019),
+}
 CleveRoids.actionEventHandlers = {}
 
 CleveRoids.mouseoverUnit = CleveRoids.mouseoverUnit or nil
@@ -209,8 +216,8 @@ CleveRoids.reactiveSpells = {
 
 -- PERFORMANCE: Static lookup for toggled buff abilities (built once, used per-frame)
 CleveRoids._toggledBuffAbilities = {
-    [CleveRoids.Localized.Spells["Prowl"]] = true,
-    [CleveRoids.Localized.Spells["Shadowmeld"]] = true,
+    [C_Spell.GetSpellName(5215)] = true,   -- Prowl
+    [C_Spell.GetSpellName(20580)] = true,  -- Shadowmeld
 }
 
 function CleveRoids.IsToggledBuffAbility(spellName)
