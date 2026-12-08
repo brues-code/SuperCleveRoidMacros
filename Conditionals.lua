@@ -1205,23 +1205,8 @@ function CleveRoids.IsPlayerBuffCapped()
         return CleveRoids.AuraCapStatus.playerBuffCapped
     end
 
-    -- v2.30+ fast path: use raw slot counting via GetPlayerAuraDuration
-    local API = CleveRoids.NampowerAPI
-    if API then
-        local count = API.CountPlayerBuffSlots()
-        if count then
-            return count >= 32
-        end
-    end
-
-    -- Fallback: count player buffs manually
-    local count = 0
-    for i = 0, 31 do
-        if GetPlayerBuffTexture(GetPlayerBuff(i, "HELPFUL")) then
-            count = count + 1
-        end
-    end
-    return count >= 32
+    -- Raw slot count, hidden auras included: they hold slots too
+    return CleveRoids.NampowerAPI.CountPlayerBuffSlots() >= 32
 end
 
 -- Check if player's debuff bar is capped (16 slots)
@@ -1230,23 +1215,7 @@ function CleveRoids.IsPlayerDebuffCapped()
         return CleveRoids.AuraCapStatus.playerDebuffCapped
     end
 
-    -- v2.30+ fast path: use raw slot counting via GetPlayerAuraDuration
-    local API = CleveRoids.NampowerAPI
-    if API then
-        local count = API.CountPlayerDebuffSlots()
-        if count then
-            return count >= 16
-        end
-    end
-
-    -- Fallback: count player debuffs
-    local count = 0
-    for i = 0, 15 do
-        if GetPlayerBuffTexture(GetPlayerBuff(i, "HARMFUL")) then
-            count = count + 1
-        end
-    end
-    return count >= 16
+    return CleveRoids.NampowerAPI.CountPlayerDebuffSlots() >= 16
 end
 
 -- Check if target's debuff bar is capped
@@ -2823,24 +2792,8 @@ function CleveRoids.GetItemCooldown(item)
 end
 
 function CleveRoids.ValidatePlayerAuraCount(bigger, amount)
-    -- Count player buffs
-    local count
-
-    -- v2.30+ fast path: use raw slot counting via GetPlayerAuraDuration
-    local API = CleveRoids.NampowerAPI
-    if API then
-        count = API.CountPlayerBuffSlots()
-    end
-
-    -- Fallback: iterate all 32 slots manually
-    if not count then
-        count = 0
-        for i = 0, 31 do
-            if GetPlayerBuffTexture(GetPlayerBuff(i, "HELPFUL")) then
-                count = count + 1
-            end
-        end
-    end
+    -- Raw buff slot count, hidden auras included
+    local count = CleveRoids.NampowerAPI.CountPlayerBuffSlots()
 
     if bigger == 0 then
         return count < tonumber(amount)
