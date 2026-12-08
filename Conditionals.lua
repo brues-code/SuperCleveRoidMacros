@@ -2829,7 +2829,7 @@ end
 
 -- ============================================================================
 -- CC (Crowd Control) Mechanic Detection
--- Uses BuffLib if available, otherwise uses built-in spell database
+-- Reads each debuff's mechanic from Spell.dbc through ClassicAPI
 -- ============================================================================
 
 -- Maps CC type names to mechanic constants (matches DBC mechanic IDs)
@@ -2883,29 +2883,32 @@ CleveRoids.CCTypesLossOfControl = {
     [30] = true,  -- sap
 }
 
--- Check if BuffLib is available with full mechanic support
-function CleveRoids.HasBuffLib()
-    -- Defensive: ensure BuffLib.SpellData is a table, not a function
-    return BuffLib and BuffLib.GetUnitDebuffsByMechanic
-        and type(BuffLib.SpellData) == "table"
-        and BuffLib.SpellData.GetMechanic
+-- Whether a spell applies `mechanic` (a DBC mechanic ID), at the spell level or
+-- on one of its effects: vanilla stores some there, like Rake's bleed
+local function SpellHasMechanic(spellID, mechanic)
+    if C_Spell.GetSpellMechanicByID(spellID) == mechanic then return true end
+    local effects = C_Spell.GetSpellEffectMechanics(spellID)
+    return effects ~= nil and (effects[1] == mechanic or effects[2] == mechanic or effects[3] == mechanic)
 end
 
--- Get mechanic for a spell ID (uses BuffLib if available, otherwise ClassicAPI's DBC reader)
-function CleveRoids.GetSpellMechanic(spellID)
-    if not spellID or spellID <= 0 then return 0 end
+-- Whether a spell applies any loss-of-control mechanic
+local function SpellIsLossOfControl(spellID)
+    local lossOfControl = CleveRoids.CCTypesLossOfControl
+    if lossOfControl[C_Spell.GetSpellMechanicByID(spellID) or 0] then return true end
+    local effects = C_Spell.GetSpellEffectMechanics(spellID)
+    return effects ~= nil and (lossOfControl[effects[1]] or lossOfControl[effects[2]] or lossOfControl[effects[3]]) and true or false
+end
 
-    -- Try BuffLib first (has complete DBC data)
-    -- Defensive: verify SpellData is a table before indexing
-    if BuffLib and type(BuffLib.SpellData) == "table" and BuffLib.SpellData.GetMechanic then
-        local mechanic = BuffLib.SpellData:GetMechanic(spellID)
-        if mechanic and mechanic > 0 then
-            return mechanic
-        end
+-- Whether any debuff on `unit` passes test(spellID). C_UnitAuras sorts auras by
+-- polarity, so a debuff that overflowed into an NPC's buff slots is still found.
+local function AnyDebuff(unit, test, arg)
+    local i = 1
+    while true do
+        local name, _, _, _, _, _, _, _, _, spellId = C_UnitAuras.UnitAura(unit, i, "HARMFUL")
+        if not name then return false end
+        if spellId and test(spellId, arg) then return true end
+        i = i + 1
     end
-
-    -- Fall back to ClassicAPI's Spell.dbc reader (always present; covers every spell)
-    return C_Spell.GetSpellMechanicByID(spellID) or 0
 end
 
 -- School name -> spell-school mask bit (WoW SPELL_SCHOOL_MASK_*). Same 1 <<
@@ -2988,99 +2991,15 @@ function CleveRoids.ValidateUnitCC(unit, ccType)
     return CleveRoids.ValidateUnitCCSingleMechanic(unit, mechanic)
 end
 
--- Validate a single CC mechanic on a unit (helper function)
+-- Validate a single CC mechanic on a unit
 function CleveRoids.ValidateUnitCCSingleMechanic(unit, mechanic)
-    -- Use BuffLib if available (most accurate - tracks overflow debuffs and hidden auras)
-    if CleveRoids.HasBuffLib() then
-        local guid = CleveRoids.GetGUID(unit)
-        if not guid then return false end
-
-        if unit == "player" then
-            return BuffLib:HasDebuffOfMechanic(mechanic)
-        else
-            local debuffs = BuffLib:GetUnitDebuffsByMechanic(guid, mechanic)
-            return debuffs and table.getn(debuffs) > 0
-        end
-    end
-
-    -- Fallback: scan unit debuffs directly
-    return CleveRoids.ValidateUnitCCDirect(unit, mechanic)
+    return AnyDebuff(unit, SpellHasMechanic, mechanic)
 end
 
 -- Check if unit has any crowd control (loss of control) effect
 function CleveRoids.ValidateUnitAnyCrowdControl(unit)
     if not unit or not UnitExists(unit) then return false end
-
-    -- Use BuffLib if available
-    if CleveRoids.HasBuffLib() then
-        local guid = CleveRoids.GetGUID(unit)
-        if not guid then return false end
-
-        if unit == "player" then
-            for mechanic, _ in pairs(CleveRoids.CCTypesLossOfControl) do
-                if BuffLib:HasDebuffOfMechanic(mechanic) then
-                    return true
-                end
-            end
-        else
-            for mechanic, _ in pairs(CleveRoids.CCTypesLossOfControl) do
-                local debuffs = BuffLib:GetUnitDebuffsByMechanic(guid, mechanic)
-                if debuffs and table.getn(debuffs) > 0 then
-                    return true
-                end
-            end
-        end
-        return false
-    end
-
-    -- Fallback: check all loss-of-control mechanics directly
-    for mechanic, _ in pairs(CleveRoids.CCTypesLossOfControl) do
-        if CleveRoids.ValidateUnitCCDirect(unit, mechanic) then
-            return true
-        end
-    end
-    return false
-end
-
--- Direct CC check - scans unit debuffs for spell IDs to determine CC mechanics
--- Works without BuffLib by using built-in spell mechanic table
-function CleveRoids.ValidateUnitCCDirect(unit, mechanic)
-
-    -- Players only have 16 debuff slots, no overflow
-    -- Non-player units can have overflow debuffs in buff slots (17-48)
-    local isPlayer = (unit == "player")
-    local maxDebuffSlots = 16
-    local maxOverflowSlots = isPlayer and 0 or 32
-
-    -- Scan regular debuff slots (1-16)
-    for i = 1, maxDebuffSlots do
-        local texture, stacks, debuffType, spellID = UnitDebuff(unit, i)
-        if not texture then break end
-
-        if spellID and spellID > 0 then
-            local spellMechanic = CleveRoids.GetSpellMechanic(spellID)
-            if spellMechanic == mechanic then
-                return true
-            end
-        end
-    end
-
-    -- Scan overflow slots in buff bar (non-player units only)
-    if maxOverflowSlots > 0 then
-        for i = 1, maxOverflowSlots do
-            local texture, stacks, spellID = UnitBuff(unit, i)
-            if not texture then break end
-
-            if spellID and spellID > 0 then
-                local spellMechanic = CleveRoids.GetSpellMechanic(spellID)
-                if spellMechanic == mechanic then
-                    return true
-                end
-            end
-        end
-    end
-
-    return false
+    return AnyDebuff(unit, SpellIsLossOfControl)
 end
 
 -- Auto Attack: every class knows it, and its range is the melee swing range
@@ -5445,7 +5364,7 @@ CleveRoids.Keywords = {
     end,
 
     -- ========================================================================
-    -- CC (Crowd Control) Conditionals - Requires BuffLib for full functionality
+    -- CC (Crowd Control) Conditionals
     -- ========================================================================
 
     -- [cc:type] - Check if target has a specific CC effect
