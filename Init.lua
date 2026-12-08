@@ -318,9 +318,8 @@ initFrame:SetScript("OnEvent", function()
     -- Detect pfUI macrotweak conflict (folder name mismatch)
     -- pfUI macrotweak disables itself via IsAddOnLoaded("SuperCleveRoidMacros"),
     -- but this fails when the addon folder is renamed (e.g. GitHub download adds "-main").
-    -- When both are active: conflicting SendChatMessage hooks, duplicate /use and /equip
-    -- handlers, and #showtooltip can leak into chat (pfUI only filters "#showtooltip "
-    -- with trailing space, missing bare "#showtooltip").
+    -- When both are active: duplicate /use and /equip handlers, and pfUI's
+    -- SendChatMessage hook (which only filters "#showtooltip " with a trailing space).
     if pfUI and pfUI.module and pfUI.module["macrotweak"]
        and not IsAddOnLoaded("SuperCleveRoidMacros") then
         CleveRoids.Print("|cffff0000WARNING:|r Your addon folder name is not |cff00ff00SuperCleveRoidMacros|r.")

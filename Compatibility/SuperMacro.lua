@@ -77,6 +77,11 @@ do
         return orig_RunLine(text)
       end
 
+      -- A # line (#showtooltip, #show) never runs and never reaches chat
+      if type(text) == "string" and string.find(text, "^%s*#") then
+        return true
+      end
+
       -- IMPORTANT: Check for /nofirstaction BEFORE the stop flag check
       -- This allows /nofirstaction to clear the stopMacroFlag set by /firstaction
       if type(text) == "string" then

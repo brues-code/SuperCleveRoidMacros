@@ -890,13 +890,9 @@ function CleveRoids.ExecuteMacroBody(body,inline)
         local trimmed = CleveRoids.Trim(v)
         local cmdHandled = false
 
-        -- Skip #showtooltip lines - they're only meaningful for action bar display,
-        -- not for execution. This allows inner macros to have #showtooltip without
-        -- causing issues when called from other macros.
-        if string.find(trimmed, "^#showtooltip") then
-            if CleveRoids.macroRefDebug then
-                CleveRoids.Print("|cff888888[MacroRef]|r Skipping #showtooltip line in inner macro")
-            end
+        -- A line starting with # (#showtooltip, #show, a comment) never runs and
+        -- never reaches chat, as in ClassicAPI's own macro runner
+        if string.sub(trimmed, 1, 1) == "#" then
             cmdHandled = true
         end
 
@@ -3623,17 +3619,6 @@ function CleveRoids.OnUpdate(self)
 
     CR.lastUpdate = time
 
-    -- LeafVillageAchievements/Legends also hook SendChatMessage and can bump ours
-    -- off the top of the chain (orphaning it / decorating #showtooltip). Reclaim
-    -- the top when they're present so #showtooltip stays filtered.
-    if not CR._watchChatHooks then
-        CR._watchChatHooks = (C_AddOns.IsAddOnLoaded("LeafVillageAchievements")
-                or C_AddOns.IsAddOnLoaded("LeafVillageLegends"))
-    end
-    if CR._watchChatHooks then
-        CR.EnsureSendChatMessageHook()
-    end
-
     -- A totem's timer runs down with nothing behind it: PLAYER_TOTEM_UPDATE fires
     -- when a slot changes hands, never as one counts toward zero, so a
     -- [totem:X<N] icon would hold the answer from its last refresh until some
@@ -4445,36 +4430,6 @@ CleveRoids.Frame.UNIT_TARGET = CleveRoids.QueueStreamUpdate
 function CleveRoids.Frame:SPELL_UPDATE_USABLE()
     CleveRoids.QueueActionUpdate()
 end
-
--- Base SendChatMessage captured at first hook; used to break a hook cycle.
-local baseSendChatMessage = SendChatMessage
-local sendingChatMessage = false
-
--- Swallow #showtooltip lines Blizzard's macro executor sends to chat.
-local function CleveRoids_SendChatMessage(msg, ...)
-    if msg and string.find(msg, "^#showtooltip") then
-        return
-    end
-    if sendingChatMessage then
-        -- Re-entered via a hook cycle; go straight to base to avoid recursion.
-        return baseSendChatMessage(msg, unpack(arg))
-    end
-    sendingChatMessage = true
-    local ok, err = pcall(CleveRoids.Hooks.SendChatMessage, msg, unpack(arg))
-    sendingChatMessage = false
-    if not ok and geterrorhandler then geterrorhandler()(err) end
-end
-
--- Reassert our filter as the outermost SendChatMessage hook (no-op if already on
--- top). See the OnUpdate caller for why this is needed.
-function CleveRoids.EnsureSendChatMessageHook()
-    if SendChatMessage ~= CleveRoids_SendChatMessage then
-        CleveRoids.Hooks.SendChatMessage = SendChatMessage
-        SendChatMessage = CleveRoids_SendChatMessage
-    end
-end
-
-CleveRoids.EnsureSendChatMessageHook()
 
 CleveRoids.RegisterActionEventHandler = function(fn)
     if type(fn) == "function" then

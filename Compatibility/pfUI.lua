@@ -63,22 +63,6 @@ function Extension.OverridePfUISlashCommands()
     Extension.DLOG("Overrode /use and /equip commands for conditional support")
 end
 
--- Check and handle SendChatMessage hook compatibility
-function Extension.HandleSendChatMessageHook()
-    -- Check if SendChatMessage has already been hooked by something else
-    local currentHook = _G.SendChatMessage
-    local originalSendChat = CleveRoids.Hooks.SendChatMessage
-
-    if not originalSendChat then return end
-
-    -- If pfUI already hooked SendChatMessage, we need to chain properly
-    if currentHook and currentHook ~= originalSendChat then
-        -- pfUI's hook is in place, let it handle #showtooltip filtering
-        -- Our hook is redundant, so we can skip it
-        Extension.DLOG("pfUI's SendChatMessage hook detected, using pfUI's filtering")
-    end
-end
-
 -- Register action event handler for pfUI button updates
 function Extension.RegisterPfUIActionEventHandler()
     if not pfUI or Extension.actionHandlerRegistered then
@@ -149,9 +133,6 @@ function Extension.SetupCompatibility()
 
             -- Override slash commands to ensure CleveRoids' conditional support works
             Extension.OverridePfUISlashCommands()
-
-            -- Handle SendChatMessage hook
-            Extension.HandleSendChatMessageHook()
         end
     end
 end
