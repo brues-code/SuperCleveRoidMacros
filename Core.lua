@@ -755,7 +755,7 @@ function CleveRoids.GetAction(slot)
     -- slot is mapped without going through the macro name (no unique-name
     -- requirement for action-bar macros).
     local macro
-    local kind, macroID = CleveRoids.ClassicAPI.GetActionInfo(slot)
+    local kind, macroID = GetActionInfo(slot)
     if kind == "macro" and macroID then
         macro = CleveRoids.GetMacroByIndex(macroID)
     end

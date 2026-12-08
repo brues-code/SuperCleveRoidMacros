@@ -983,7 +983,7 @@ end
 
 -- Function to get equipped item ID in a specific slot
 function CleveRoids.GetEquippedItemID(slotID)
-    return CleveRoids.ClassicAPI.GetInventoryItemID("player", slotID)
+    return GetInventoryItemID("player", slotID)
 end
 
 -- Count equipped set items by set ID, comparing each equipped slot's own set
@@ -994,7 +994,7 @@ function CleveRoids.CountEquippedSetItemsBySetId(setId)
     local count = 0
     for slot = 1, 19 do
         local itemID = CleveRoids.GetEquippedItemID(slot)
-        if itemID and CleveRoids.ClassicAPI.GetItemSetIDByID(itemID) == setId then
+        if itemID and C_Item.GetItemSetIDByID(itemID) == setId then
             count = count + 1
         end
     end
@@ -1020,9 +1020,9 @@ function CleveRoids.GetEquippedSetPieceCount(nameOrId)
     for slot = 1, 19 do
         local itemID = CleveRoids.GetEquippedItemID(slot)
         if itemID then
-            local setId = CleveRoids.ClassicAPI.GetItemSetIDByID(itemID)
+            local setId = C_Item.GetItemSetIDByID(itemID)
             if setId then
-                local info = CleveRoids.ClassicAPI.GetItemSetInfo(setId)
+                local info = C_Item.GetItemSetInfo(setId)
                 if info and info.name and string.lower(info.name) == lowerName then
                     return CleveRoids.CountEquippedSetItemsBySetId(setId), setId
                 end
@@ -1165,11 +1165,10 @@ local SPLIT_DAMAGE_SPELLS = {
 local SPELL_MECHANIC_BLEED = 15
 local function IsBleedByMechanic(spellID)
     if not spellID then return false end
-    local API = CleveRoids.ClassicAPI
-    if API.GetSpellMechanicByID(spellID) == SPELL_MECHANIC_BLEED then
+    if C_Spell.GetSpellMechanicByID(spellID) == SPELL_MECHANIC_BLEED then
         return true
     end
-    local em = API.GetSpellEffectMechanics(spellID)
+    local em = C_Spell.GetSpellEffectMechanics(spellID)
     if em then
         for i = 1, 3 do
             if em[i] == SPELL_MECHANIC_BLEED then return true end

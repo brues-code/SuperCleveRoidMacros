@@ -362,7 +362,7 @@ end
 -- "SPELL" | "ITEM" | "MACRO" to match existing callers; returns nil for an
 -- empty slot. Bag-instance items (no itemID from GetActionInfo) yield no name.
 function CleveRoids.GetActionButtonInfo(slot)
-    local actionType, id = CleveRoids.ClassicAPI.GetActionInfo(slot)
+    local actionType, id = GetActionInfo(slot)
     if not actionType then return end
 
     if actionType == "spell" and id then

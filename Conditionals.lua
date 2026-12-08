@@ -55,14 +55,13 @@ function CleveRoids.GetCachedPlayerHealthPercent()
 end
 
 function CleveRoids.GetCachedPlayerPowerPercent()
-    local API = CleveRoids.ClassicAPI
-    local power = API.UnitPower("player")
-    local max = API.UnitPowerMax("player")
+    local power = UnitPower("player")
+    local max = UnitPowerMax("player")
     return max > 0 and (100 * power / max) or 0
 end
 
 function CleveRoids.GetCachedPlayerPower()
-    return CleveRoids.ClassicAPI.UnitPower("player")
+    return UnitPower("player")
 end
 
 function CleveRoids.GetCachedTargetHealthPercent()
@@ -237,23 +236,22 @@ local stat_checks = {
     attackpower = function() local base, pos, neg = UnitAttackPower("player"); return base + pos + neg end,
     rap = function() local base, pos, neg = UnitRangedAttackPower("player"); return base + pos + neg end,
     rangedattackpower = function() local base, pos, neg = UnitRangedAttackPower("player"); return base + pos + neg end,
-    healing = function() return CleveRoids.ClassicAPI.GetSpellBonusHealing() or 0 end,
-    healingpower = function() return CleveRoids.ClassicAPI.GetSpellBonusHealing() or 0 end,
+    healing = function() return GetSpellBonusHealing() or 0 end,
+    healingpower = function() return GetSpellBonusHealing() or 0 end,
 
     -- Bonus Spell Damage by School (ClassicAPI GetSpellBonusDamage)
     -- school: 1=Physical, 2=Holy, 3=Fire, 4=Nature, 5=Frost, 6=Shadow, 7=Arcane
-    arcane_power = function() return CleveRoids.ClassicAPI.GetSpellBonusDamage(7) or 0 end,
-    fire_power = function() return CleveRoids.ClassicAPI.GetSpellBonusDamage(3) or 0 end,
-    frost_power = function() return CleveRoids.ClassicAPI.GetSpellBonusDamage(5) or 0 end,
-    nature_power = function() return CleveRoids.ClassicAPI.GetSpellBonusDamage(4) or 0 end,
-    shadow_power = function() return CleveRoids.ClassicAPI.GetSpellBonusDamage(6) or 0 end,
+    arcane_power = function() return GetSpellBonusDamage(7) or 0 end,
+    fire_power = function() return GetSpellBonusDamage(3) or 0 end,
+    frost_power = function() return GetSpellBonusDamage(5) or 0 end,
+    nature_power = function() return GetSpellBonusDamage(4) or 0 end,
+    shadow_power = function() return GetSpellBonusDamage(6) or 0 end,
 
     -- Highest spell power across all schools
     spell_power = function()
-        local API = CleveRoids.ClassicAPI
         local best = 0
         for s = 1, 7 do
-            local v = API.GetSpellBonusDamage(s) or 0
+            local v = GetSpellBonusDamage(s) or 0
             if v > best then best = v end
         end
         return best
@@ -1567,7 +1565,7 @@ function CleveRoids.HasWeaponEquipped(weaponType)
     end
 
     local slotId = GetInventorySlotInfo(def.slot)
-    local itemId = CleveRoids.ClassicAPI.GetInventoryItemID("player", slotId)
+    local itemId = GetInventoryItemID("player", slotId)
     if not itemId then
         return false
     end
@@ -1954,8 +1952,8 @@ end
 --- jumping/falling is also treated as moving via IsFalling.
 --- @return boolean True if player is moving
 function CleveRoids.IsPlayerMoving()
-    local cur = CleveRoids.ClassicAPI.GetUnitCurrentSpeed("player") or 0
-    return cur > 0 or CleveRoids.ClassicAPI.IsPlayerFalling()
+    local cur = GetUnitSpeed("player") or 0
+    return cur > 0 or IsFalling()
 end
 
 --- Validates a movement speed conditional.
@@ -2261,9 +2259,8 @@ end
 -- returns: True or false
 function CleveRoids.ValidatePower(unit, operator, amount)
     if not unit or not operator or not amount then return false end
-    local API = CleveRoids.ClassicAPI
-    local power = API.UnitPower(unit)
-    local maxPower = API.UnitPowerMax(unit)
+    local power = UnitPower(unit)
+    local maxPower = UnitPowerMax(unit)
     local powerPercent = maxPower > 0 and (100 * power / maxPower) or 0
 
     if CleveRoids.operators[operator] then
@@ -2281,10 +2278,9 @@ end
 function CleveRoids.ValidateTypedPower(unit, powerType, operator, amount)
     if not unit or not operator or not amount then return false end
     if not UnitExists(unit) then return false end
-    local API = CleveRoids.ClassicAPI
-    local maxPower = API.UnitPowerMax(unit, powerType)
+    local maxPower = UnitPowerMax(unit, powerType)
     if not maxPower or maxPower <= 0 then return false end
-    local powerPercent = 100 * API.UnitPower(unit, powerType) / maxPower
+    local powerPercent = 100 * UnitPower(unit, powerType) / maxPower
 
     if CleveRoids.operators[operator] then
         return CleveRoids.comparators[operator](powerPercent, amount)
@@ -2300,7 +2296,7 @@ end
 -- returns: True or false
 function CleveRoids.ValidateRawPower(unit, operator, amount)
     if not unit or not operator or not amount then return false end
-    local power = CleveRoids.ClassicAPI.UnitPower(unit)
+    local power = UnitPower(unit)
 
     if power and CleveRoids.operators[operator] then
         return CleveRoids.comparators[operator](power, amount)
@@ -2317,7 +2313,7 @@ function CleveRoids.ValidateDruidRawMana(unit, operator, amount)
     if not operator or amount == nil then return false end
     if (CleveRoids.playerClass ~= "DRUID") then return false end
 
-    local casterMana = CleveRoids.ClassicAPI.UnitPower(unit, 0)
+    local casterMana = UnitPower(unit, 0)
 
     local cmp = CleveRoids.comparators and CleveRoids.comparators[operator]
     return cmp and cmp(casterMana, amount) or false
@@ -2330,7 +2326,7 @@ end
 -- returns: True or false
 function CleveRoids.ValidatePowerLost(unit, operator, amount)
     if not unit or not operator or not amount then return false end
-    local powerLost = CleveRoids.ClassicAPI.UnitPowerMissing(unit)
+    local powerLost = UnitPowerMissing(unit)
 
     if CleveRoids.operators[operator] then
         return CleveRoids.comparators[operator](powerLost, amount)
@@ -2349,7 +2345,7 @@ end
 -- [myspellhaste:<0] to test for being slowed at all.
 function CleveRoids.ValidateSpellHaste(unit, operator, amount)
     if not unit or not operator or not amount then return false end
-    local haste = CleveRoids.ClassicAPI.UnitSpellHaste(unit)
+    local haste = UnitSpellHaste(unit)
 
     if CleveRoids.operators[operator] then
         return CleveRoids.comparators[operator](haste, amount)
@@ -2401,7 +2397,7 @@ end
 -- returns: True or false
 function CleveRoids.ValidateHpLost(unit, operator, amount)
     if not unit or not operator or not amount then return false end
-    local hpLost = CleveRoids.ClassicAPI.UnitHealthMissing(unit)
+    local hpLost = UnitHealthMissing(unit)
 
     if CleveRoids.operators[operator] then
         return CleveRoids.comparators[operator](hpLost, amount)
@@ -3314,7 +3310,7 @@ function CleveRoids.GetSpellMechanic(spellID)
     end
 
     -- Fall back to ClassicAPI's Spell.dbc reader (always present; covers every spell)
-    return CleveRoids.ClassicAPI.GetSpellMechanicByID(spellID) or 0
+    return C_Spell.GetSpellMechanicByID(spellID) or 0
 end
 
 -- School name -> spell-school mask bit (WoW SPELL_SCHOOL_MASK_*). Same 1 <<
@@ -3373,7 +3369,7 @@ function CleveRoids.ValidateSchoolLocked(value, action)
         if not filter then return false end
     end
 
-    local mask, remaining = CleveRoids.ClassicAPI.GetSchoolLockout(filter)
+    local mask, remaining = C_LossOfControl.GetSchoolLockout(filter)
     if not mask or mask == 0 then return false end
     if not entry then return true end
     return CompareAll(entry, remaining)
@@ -3578,9 +3574,9 @@ local function MakeTypedPowerKeyword(condKey, unitDefault, powerType)
 
             if args.comparisons and type(args.comparisons) == "table" then
                 if not UnitExists(unit) then return false end
-                local maxPower = CleveRoids.ClassicAPI.UnitPowerMax(unit, powerType)
+                local maxPower = UnitPowerMax(unit, powerType)
                 if not maxPower or maxPower <= 0 then return false end
-                local powerPercent = 100 * CleveRoids.ClassicAPI.UnitPower(unit, powerType) / maxPower
+                local powerPercent = 100 * UnitPower(unit, powerType) / maxPower
                 for _, comp in ipairs(args.comparisons) do
                     if not CleveRoids.operators[comp.operator] then return false end
                     if not CleveRoids.comparators[comp.operator](powerPercent, comp.amount) then return false end
@@ -3963,28 +3959,28 @@ CleveRoids.Keywords = {
     end,
 
     stealth = function(conditionals)
-        return CleveRoids.ClassicAPI.IsStealthed()
+        return IsStealthed()
     end,
 
     nostealth = function(conditionals)
-        return not CleveRoids.ClassicAPI.IsStealthed()
+        return not IsStealthed()
     end,
 
     mounted = function(conditionals)
-        return CleveRoids.ClassicAPI.IsMounted()
+        return IsMounted()
     end,
 
     nomounted = function(conditionals)
-        return not CleveRoids.ClassicAPI.IsMounted()
+        return not IsMounted()
     end,
 
     standing = function(conditionals)
-        return CleveRoids.ClassicAPI.GetPlayerStandState() == 0
+        return UnitStandState("player") == 0
     end,
 
     -- Any non-standing pose (sit / chair / sleep / kneel)
     sitting = function(conditionals)
-        return CleveRoids.ClassicAPI.GetPlayerStandState() ~= 0
+        return UnitStandState("player") ~= 0
     end,
 
     casting = function(conditionals)
@@ -4793,7 +4789,7 @@ CleveRoids.Keywords = {
 
             -- Handle multi-comparison (e.g., >50&<80)
             if args.comparisons and type(args.comparisons) == "table" then
-                local haste = CleveRoids.ClassicAPI.UnitSpellHaste("player")
+                local haste = UnitSpellHaste("player")
 
                 -- ALL comparisons must pass (AND logic)
                 for _, comp in ipairs(args.comparisons) do
@@ -5490,32 +5486,32 @@ CleveRoids.Keywords = {
 
     -- [swimming] - Player is currently swimming (Nampower v2.36+)
     swimming = function(conditionals)
-        return CleveRoids.ClassicAPI.IsSwimming()
+        return IsSwimming()
     end,
 
     -- [noswimming] - Player is NOT swimming
     noswimming = function(conditionals)
-        return not CleveRoids.ClassicAPI.IsSwimming()
+        return not IsSwimming()
     end,
 
     -- [indoors] - Player is under a WMO roof (building, cave, instance interior)
     indoors = function(conditionals)
-        return CleveRoids.ClassicAPI.IsIndoors()
+        return IsIndoors()
     end,
 
     -- [noindoors] - Player is NOT indoors
     noindoors = function(conditionals)
-        return not CleveRoids.ClassicAPI.IsIndoors()
+        return not IsIndoors()
     end,
 
     -- [outdoors] - Player is outdoors (open sky / not inside a WMO interior)
     outdoors = function(conditionals)
-        return CleveRoids.ClassicAPI.IsOutdoors()
+        return IsOutdoors()
     end,
 
     -- [nooutdoors] - Player is NOT outdoors
     nooutdoors = function(conditionals)
-        return not CleveRoids.ClassicAPI.IsOutdoors()
+        return not IsOutdoors()
     end,
 
     -- [rooted] - Player is currently rooted (Nampower v2.36+)
@@ -6259,7 +6255,7 @@ CleveRoids.Keywords = {
         if not UnitExists(unit) then return false end
 
         return Or(conditionals.powertype, function(powerTypeName)
-            local powerType = CleveRoids.ClassicAPI.UnitPowerType(unit)
+            local powerType = UnitPowerType(unit)
             local powerTypeLower = string.lower(powerTypeName or "")
 
             if powerTypeLower == "mana" then
@@ -6282,7 +6278,7 @@ CleveRoids.Keywords = {
         if not UnitExists(unit) then return true end
 
         return NegatedMulti(conditionals.nopowertype, function(powerTypeName)
-            local powerType = CleveRoids.ClassicAPI.UnitPowerType(unit)
+            local powerType = UnitPowerType(unit)
             local powerTypeLower = string.lower(powerTypeName or "")
 
             if powerTypeLower == "mana" then
@@ -7005,10 +7001,10 @@ CleveRoids.Keywords = {
 
     -- swim / noswim → swimming / noswimming (saves 4/6 chars)
     swim = function(conditionals)
-        return CleveRoids.ClassicAPI.IsSwimming()
+        return IsSwimming()
     end,
     noswim = function(conditionals)
-        return not CleveRoids.ClassicAPI.IsSwimming()
+        return not IsSwimming()
     end,
 
     -- osp / noosp → onswingpending / noonswingpending (saves 11/13 chars)
@@ -7063,10 +7059,10 @@ CleveRoids.Keywords = {
 
     -- stl / nostl → stealth / nostealth (saves 4/6 chars)
     stl = function(conditionals)
-        return CleveRoids.ClassicAPI.IsStealthed()
+        return IsStealthed()
     end,
     nostl = function(conditionals)
-        return not CleveRoids.ClassicAPI.IsStealthed()
+        return not IsStealthed()
     end,
 
     -- ic / ooc → combat / nocombat (saves 4/5 chars)
