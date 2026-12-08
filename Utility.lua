@@ -793,44 +793,11 @@ lib.trackedAfflictions = {
   ["Rend"] = { type = "school", value = "bleed" },
 }
 
--- Spells with INVULNERABILITY mechanic (mechanic 25) from BuffLib SpellData DBC
--- These grant temporary immunity and should not trigger permanent immunity recording
--- Source: BuffLib/SpellData.lua - extracted from DBC files
-local INVULNERABILITY_SPELL_IDS = {
-    -- Paladin
-    [498] = true,    -- Divine Protection (Rank 1)
-    [642] = true,    -- Divine Shield (Rank 1)
-    [1020] = true,   -- Divine Shield (Rank 2)
-    [1022] = true,   -- Blessing of Protection (Rank 1)
-    [5573] = true,   -- Divine Protection (Rank 2)
-    [5599] = true,   -- Blessing of Protection (Rank 2)
-    [10278] = true,  -- Blessing of Protection (Rank 3)
-    [25771] = true,  -- Forbearance (debuff after immunity)
-    -- Old/Unused Paladin
-    [1052] = true,   -- zzOLDBlessing of Righteousness
-    [5601] = true,   -- zzOLDBlessing of Righteousness
-    [5602] = true,   -- zzOLDBlessing of Righteousness
-    [10280] = true,  -- zzOLDBlessing of Righteousness
-    [10281] = true,  -- zzOLDBlessing of Righteousness
-    -- Rogue
-    [6770] = true,   -- Sap (invuln during effect)
-    -- NPC/Misc
-    [7992] = true,   -- Slowing Poison
-    [11638] = true,  -- Radiation Poisoning
-    [14897] = true,  -- Slowing Poison
-    [16603] = true,  -- Demonfork
-    [16791] = true,  -- Furious Anger
-    [17407] = true,  -- Wound
-    [18208] = true,  -- Poison
-    [23230] = true,  -- Blood Fury
-    [24005] = true,  -- Food
-    [24707] = true,  -- Food
-    [24865] = true,  -- Sanctified Orb
-    [26263] = true,  -- Dim Sum
-    [28522] = true,  -- Icebolt
-    [29055] = true,  -- Refreshing Red Apple
-    [29325] = true,  -- Acid Volley
-    [29330] = true,  -- Sapphiron's Wing Buffet Despawn
+-- Buffs that grant immunity and should not trigger permanent immunity recording:
+-- Spell.dbc's INVULNERABILITY mechanic, plus these reflects, which have no
+-- mechanic but make the reflected schools immune
+local SPELL_MECHANIC_INVULNERABILITY = 25
+local REFLECT_SPELL_IDS = {
     -- Spell Reflection (no DBC mechanic, but grants immunity to reflected schools)
     [9941] = true,   -- Spell Reflection
     [9943] = true,   -- Spell Reflection
@@ -862,7 +829,7 @@ local INVULNERABILITY_SPELL_IDS = {
 }
 
 -- Check if a unit has any immunity-granting buff active
--- Uses only spell IDs from DBC mechanic 25 (INVULNERABILITY) for reliability
+-- An INVULNERABILITY-mechanic buff or a reflect (REFLECT_SPELL_IDS)
 -- Returns the buff name if found, nil otherwise
 local function HasImmunityGrantingBuff(unit)
     if not UnitExists(unit) then return nil end
@@ -871,7 +838,8 @@ local function HasImmunityGrantingBuff(unit)
     while true do
         local name, _, _, _, _, _, _, _, _, spellID = C_UnitAuras.UnitAura(unit, i, "HELPFUL")
         if not name then return nil end
-        if INVULNERABILITY_SPELL_IDS[spellID] then
+        if REFLECT_SPELL_IDS[spellID]
+            or C_Spell.GetSpellMechanicByID(spellID) == SPELL_MECHANIC_INVULNERABILITY then
             return name
         end
         i = i + 1
