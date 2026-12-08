@@ -648,6 +648,7 @@ local function validateConditional(conditional, args, action)
             message = "Unknown conditional: " .. conditional
         })
     end
+    baseCond = CleveRoids.conditionalAliases[baseCond] or baseCond
 
     -- Check for required arguments
     local needsArgs = {
@@ -666,8 +667,8 @@ local function validateConditional(conditional, args, action)
         level = true, mylevel = true,
         myspellhaste = true,
         distance = true, nodistance = true,
-        swingtimer = true, stimer = true,
-        rangedtimer = true, rtimer = true,
+        swingtimer = true,
+        rangedtimer = true,
         threat = true,
         ttk = true, tte = true,
         spellcasttime = true, nospellcasttime = true,

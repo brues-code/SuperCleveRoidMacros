@@ -185,8 +185,31 @@ CleveRoids.ignoreKeywords = {
 -- for renamed *modifiers* -- ignoreKeywords entries, which have no Keywords
 -- predicate that an alias could just point at the way [stl] does for [stealth].
 -- MacroErrorChecker also reads this table, so the old names stay valid syntax.
+-- Short and deprecated conditional names. The parser rewrites each to its
+-- keyword, so only the keyword exists downstream.
 CleveRoids.conditionalAliases = {
     mouseuse = "cursor",  -- pre-ClassicAPI name, back when it clicked the AoE reticle
+    cd = "cooldown",            nocd = "nocooldown",
+    react = "reactive",         noreact = "noreactive",
+    chan = "channeled",         nochan = "nochanneled",
+    eq = "equipped",            noeq = "noequipped",
+    dist = "distance",          nodist = "nodistance",
+    melee = "meleerange",       nomelee = "nomeleerange",
+    mv = "moving",              nomv = "nomoving",
+    sct = "spellcasttime",      nosct = "nospellcasttime",
+    ct = "casttime",            noct = "nocasttime",
+    chtime = "channeltime",     nochtime = "nochanneltime",
+    tgt = "targeting",          notgt = "notargeting",
+    los = "insight",            nolos = "noinsight",
+    queued = "queuedspell",     noqueued = "noqueuedspell",
+    swim = "swimming",          noswim = "noswimming",
+    osp = "onswingpending",     noosp = "noonswingpending",
+    ihit = "incominghit",       noihit = "noincominghit",
+    scast = "selfcasting",      noscast = "noselfcasting",
+    stl = "stealth",            nostl = "nostealth",
+    stimer = "swingtimer",      nostimer = "noswingtimer",
+    rtimer = "rangedtimer",     nortimer = "norangedtimer",
+    ic = "combat",              ooc = "nocombat",
 }
 
 -- TODO: Localize?
