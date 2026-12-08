@@ -1185,7 +1185,7 @@ function CleveRoids.ParseSequence(text)
 
     -- fill reset rules: seconds or flags (target/combat/alt/ctrl/shift)
     if resetVal then
-        for _, rule in pairs(CleveRoids.Split(resetVal, "/")) do
+        for _, rule in pairs(strsplittable("/", resetVal)) do
             rule = string.lower(CleveRoids.Trim(rule))
             local secs = tonumber(rule)
             if secs and secs > 0 then
@@ -1197,7 +1197,7 @@ function CleveRoids.ParseSequence(text)
     end
 
     -- build steps
-    for _, a in ipairs(CleveRoids.Split(actionSeq, ",")) do
+    for _, a in ipairs(strsplittable(",", actionSeq)) do
         local sa = CleveRoids.CreateActionInfo(CleveRoids.GetParsedMsg(a))
         table.insert(sequence.list, sa)
     end

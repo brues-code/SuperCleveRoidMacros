@@ -229,37 +229,6 @@ do
   end
 end
 
--- TODO: Get rid of one Split function.  CleveRoids.splitString is ~10% slower
-function CleveRoids.Split(s, p, trim)
-    local r, o = {}, 1
-
-    if not p or p == "" then
-        if trim then
-            s = CleveRoids.Trim(s)
-        end
-        for i = 1, string.len(s) do
-            table.insert(r, string.sub(s, i, 1))
-        end
-        return r
-    end
-
-    repeat
-        local b, e = string.find(s, p, o)
-        if b == nil then
-            local sub = string.sub(s, o)
-            table.insert(r, trim and CleveRoids.Trim(sub) or sub)
-            return r
-        end
-        if b > 1 then
-            local sub = string.sub(s, o, b - 1)
-            table.insert(r, trim and CleveRoids.Trim(sub) or sub)
-        else
-            table.insert(r, "")
-        end
-        o = e + 1
-    until false
-end
-
 function CleveRoids.splitString(str, seperatorPattern)
     local tbl = {}
     if not str then
