@@ -44,7 +44,6 @@ local UnitExists = UnitExists
 local UnitAffectingCombat = UnitAffectingCombat
 local GetContainerItemInfo = GetContainerItemInfo
 local GetContainerNumSlots = GetContainerNumSlots
-local GetItemInfo = GetItemInfo
 local PickupContainerItem = PickupContainerItem
 local PickupInventoryItem = PickupInventoryItem
 local EquipCursorItem = EquipCursorItem
@@ -3297,13 +3296,7 @@ function CleveRoids.EquipBagItem(msg, slotOrOffhand)
     -- Try to interpret as item ID (numbers > 19)
     local itemId = tonumber(msg)
     if itemId and itemId > 19 then
-        local itemName = nil
-        if API and API.GetItemName then
-            itemName = API.GetItemName(itemId)
-        end
-        if not itemName and GetItemInfo then
-            itemName = GetItemInfo(itemId)
-        end
+        local itemName = C_Item.GetItemNameByID(itemId)
         if itemName then
             msg = itemName
         else
