@@ -24,7 +24,6 @@ Compatibility\UltimaMacros.lua
 
 Extensions\MacroLengthWarn.lua
 Extensions\MacroErrorUI.lua
-Extensions\Mouseover\GameTooltip.lua
 Extensions\Mouseover\Blizzard.lua
 Extensions\Mouseover\CT_RaidAssist.lua
 Extensions\Mouseover\CT_UnitFrames.lua
@@ -37,7 +36,6 @@ Extensions\Mouseover\pfUI.lua
 Extensions\Mouseover\sRaidFrames.lua
 Extensions\Mouseover\ag_UnitFrames.lua
 Extensions\Mouseover\XPerl.lua
-Extensions\Mouseover\LunaUnitFrames.lua
 Extensions\Mouseover\DragonflightReloaded.lua
 Extensions\Mouseover\Dragonflight3.lua
 Extensions\Mouseover\Cursive.lua

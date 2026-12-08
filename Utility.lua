@@ -136,10 +136,9 @@ do
   local CleveRoids = _G.CleveRoids or {}
   _G.CleveRoids = CleveRoids
 
-  CleveRoids.__mo = CleveRoids.__mo or { sources = {}, current = nil, selfTriggered = false }
+  CleveRoids.__mo = CleveRoids.__mo or { sources = {}, current = nil }
 
   -- Priority levels for mouseover sources (higher = takes precedence)
-  -- All unit frame addons get priority 3, native event gets 2, tooltip fallback gets 1
   local PRIORITY = {
     -- Unit frame addons (priority 3)
     pfui    = 3,
@@ -155,12 +154,8 @@ do
     praid   = 3,  -- PerfectRaid
     sraid   = 3,  -- sRaidFrames
     xperl   = 3,  -- X-Perl UnitFrames
-    luna    = 3,  -- LunaUnitFrames
     dfr     = 3,  -- DragonflightReloaded
     df3     = 3,  -- Dragonflight3
-    -- Fallbacks (lower priority)
-    native  = 2,
-    tooltip = 1,
   }
 
   -- Get priority for a source, handling prefixed keys like "pfui:player"
@@ -196,8 +191,6 @@ do
   local function apply(unit)
     if _G.SetMouseoverUnit then
       -- Available via SuperWoW or Nampower v2.37+
-      -- Set flag so UPDATE_MOUSEOVER_UNIT handler knows we triggered this
-      CleveRoids.__mo.selfTriggered = true
       -- Use empty string instead of nil to properly clear mouseover.
       -- SetMouseoverUnit(nil) doesn't properly clear the game's internal state,
       -- causing UnitIsPlayer("mouseover") to return stale data (TurtleRP bug).
