@@ -3141,6 +3141,12 @@ end
 local function TimeToKillSeconds() return TimeToKillValue("GetTTK") end
 local function TimeToExecuteSeconds() return TimeToKillValue("GetTTE") end
 
+-- Seconds left on the global cooldown, 0 when it is not running. Nampower reads
+-- the GCD category, so it does not depend on which spell is probed.
+local function GcdRemaining()
+    return CleveRoids.NampowerAPI.GetGCDRemainingMs() / 1000
+end
+
 -- Health as a percentage, from Nampower's absolute values (UnitHealth is a
 -- percentage outside the group)
 local function HealthPercent(unit)
@@ -4238,87 +4244,19 @@ CleveRoids.Keywords = {
     --        [nogcd] - true if GCD is not active
     gcd = function(conditionals)
         return Multi(conditionals.gcd, function(args)
-            -- Get GCD remaining in seconds
-            local gcdRemaining = 0
-
-            -- Try Nampower API first (handles GetCastInfo + GetSpellIdCooldown)
-            if CleveRoids.NampowerAPI and CleveRoids.NampowerAPI.GetGCDRemainingMs then
-                local gcdMs = CleveRoids.NampowerAPI.GetGCDRemainingMs()
-                if gcdMs and gcdMs > 0 then
-                    gcdRemaining = gcdMs / 1000
-                end
+            if type(args) == "table" and (args.operator or args.comparisons) then
+                return Compare(GcdRemaining(), args)
             end
-
-            -- Fallback: scan spellbook for GCD cooldown (pre-v2.18 or if API returned 0)
-            if gcdRemaining == 0 then
-                for i = 1, 200 do
-                    local spellName = GetSpellName(i, BOOKTYPE_SPELL)
-                    if not spellName then break end
-                    local start, duration = GetSpellCooldown(i, BOOKTYPE_SPELL)
-                    if start and duration and duration > 0 and duration <= 1.5 then
-                        gcdRemaining = (start + duration) - GetTime()
-                        if gcdRemaining < 0 then gcdRemaining = 0 end
-                        break
-                    end
-                end
-            end
-
-            -- No args or just [gcd] - check if GCD is active
-            if not args or args == "" or (type(args) == "table" and not args.operator) then
-                return gcdRemaining > 0
-            end
-
-            -- With operator: [gcd:<1] etc
-            if type(args) == "table" and args.operator and args.amount then
-                if CleveRoids.operators[args.operator] then
-                    return CleveRoids.comparators[args.operator](gcdRemaining, args.amount)
-                end
-            end
-
-            return gcdRemaining > 0
+            return GcdRemaining() > 0
         end, conditionals, "gcd")
     end,
 
     nogcd = function(conditionals)
         return NegatedMulti(conditionals.nogcd, function(args)
-            -- Get GCD remaining in seconds
-            local gcdRemaining = 0
-
-            -- Try Nampower API first (handles GetCastInfo + GetSpellIdCooldown)
-            if CleveRoids.NampowerAPI and CleveRoids.NampowerAPI.GetGCDRemainingMs then
-                local gcdMs = CleveRoids.NampowerAPI.GetGCDRemainingMs()
-                if gcdMs and gcdMs > 0 then
-                    gcdRemaining = gcdMs / 1000
-                end
+            if type(args) == "table" and (args.operator or args.comparisons) then
+                return not Compare(GcdRemaining(), args)
             end
-
-            -- Fallback: scan spellbook for GCD cooldown (pre-v2.18 or if API returned 0)
-            if gcdRemaining == 0 then
-                for i = 1, 200 do
-                    local spellName = GetSpellName(i, BOOKTYPE_SPELL)
-                    if not spellName then break end
-                    local start, duration = GetSpellCooldown(i, BOOKTYPE_SPELL)
-                    if start and duration and duration > 0 and duration <= 1.5 then
-                        gcdRemaining = (start + duration) - GetTime()
-                        if gcdRemaining < 0 then gcdRemaining = 0 end
-                        break
-                    end
-                end
-            end
-
-            -- [nogcd] - true if GCD is NOT active
-            if not args or args == "" or (type(args) == "table" and not args.operator) then
-                return gcdRemaining <= 0
-            end
-
-            -- With operator: [nogcd:<1] means NOT (gcd < 1), i.e., gcd >= 1
-            if type(args) == "table" and args.operator and args.amount then
-                if CleveRoids.operators[args.operator] then
-                    return not CleveRoids.comparators[args.operator](gcdRemaining, args.amount)
-                end
-            end
-
-            return gcdRemaining <= 0
+            return GcdRemaining() <= 0
         end, conditionals, "nogcd")
     end,
 
