@@ -352,17 +352,8 @@ initFrame:SetScript("OnEvent", function()
         CleveRoids.Print("Please rename the folder to exactly |cff00ff00SuperCleveRoidMacros|r and /reload.")
     end
 
-    -- Initialize NampowerAPI if available
-    if CleveRoids.NampowerAPI then
-        local API = CleveRoids.NampowerAPI
-
-        -- Get version info
-        local major, minor, patch = API.GetVersion()
-        CleveRoids.nampowerVersion = { major = major, minor = minor, patch = patch }
-
-        -- Initialize the API
-        API.Initialize()
-    end
+    local major, minor, patch = CleveRoids.NampowerAPI.GetVersion()
+    CleveRoids.nampowerVersion = { major = major, minor = minor, patch = patch }
 
     PrintFeatures()
 end)

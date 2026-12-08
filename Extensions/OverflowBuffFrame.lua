@@ -318,6 +318,8 @@ local function GetPlayerOverflowBuffs()
     return results
 end
 
+local AURA_FILTERS = { "HELPFUL", "HARMFUL" }
+
 local function GetTargetOverflowBuffs()
     local results = {}
 
@@ -357,18 +359,13 @@ local function GetTargetOverflowBuffs()
     -- texture matching fails when icon isn't cached (false positive) or when
     -- two different buffs share the same icon (false negative).
     local visibleSpellIds = {}
-    for i = 1, 32 do
-        local texture, _, spellId = UnitBuff("target", i)
-        if not texture then break end
-        if spellId then
+    for _, filter in ipairs(AURA_FILTERS) do
+        local i = 1
+        while true do
+            local name, _, _, _, _, _, _, _, _, spellId = C_UnitAuras.UnitAura("target", i, filter)
+            if not name then break end
             visibleSpellIds[spellId] = true
-        end
-    end
-    for i = 1, 16 do
-        local texture, _, _, spellId = UnitDebuff("target", i)
-        if not texture then break end
-        if spellId then
-            visibleSpellIds[spellId] = true
+            i = i + 1
         end
     end
 

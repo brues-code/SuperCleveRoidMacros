@@ -867,17 +867,15 @@ local INVULNERABILITY_SPELL_IDS = {
 local function HasImmunityGrantingBuff(unit)
     if not UnitExists(unit) then return nil end
 
-    for i = 1, 32 do
-        local texture, stacks, spellID = UnitBuff(unit, i)
-        if not texture then break end
-
-        if spellID and INVULNERABILITY_SPELL_IDS[spellID] then
-            local buffName = C_Spell.GetSpellName(spellID) or ("SpellID:" .. spellID)
-            return buffName
+    local i = 1
+    while true do
+        local name, _, _, _, _, _, _, _, _, spellID = C_UnitAuras.UnitAura(unit, i, "HELPFUL")
+        if not name then return nil end
+        if INVULNERABILITY_SPELL_IDS[spellID] then
+            return name
         end
+        i = i + 1
     end
-
-    return nil
 end
 
 -- Enemy and name bookkeeping: seed knownEnemyGuids from targeting, and wipe the
@@ -1220,19 +1218,13 @@ end
 local function GetUnitBuffs(unit)
     local buffs = {}
 
-    for i = 1, 32 do
-        local texture, stacks, spellID = UnitBuff(unit, i)
-        if not texture then break end
-
-        if spellID then
-            local buffName = C_Spell.GetSpellName(spellID)
-            if buffName then
-                buffs[buffName] = true
-            end
-        end
+    local i = 1
+    while true do
+        local name = C_UnitAuras.UnitAura(unit, i, "HELPFUL")
+        if not name then return buffs end
+        buffs[name] = true
+        i = i + 1
     end
-
-    return buffs
 end
 
 -- CC IMMUNITY TRACKING
