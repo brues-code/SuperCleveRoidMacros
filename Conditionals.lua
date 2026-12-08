@@ -47,31 +47,6 @@ function CleveRoids.GetCachedTime()
     return GetTime()
 end
 
-function CleveRoids.GetCachedPlayerHealthPercent()
-    local API = CleveRoids.NampowerAPI
-    local hp = API and API.GetUnitHealth and API.GetUnitHealth("player") or UnitHealth("player")
-    local max = API and API.GetUnitMaxHealth and API.GetUnitMaxHealth("player") or UnitHealthMax("player")
-    return max > 0 and (100 * hp / max) or 0
-end
-
-function CleveRoids.GetCachedPlayerPowerPercent()
-    local power = UnitPower("player")
-    local max = UnitPowerMax("player")
-    return max > 0 and (100 * power / max) or 0
-end
-
-function CleveRoids.GetCachedPlayerPower()
-    return UnitPower("player")
-end
-
-function CleveRoids.GetCachedTargetHealthPercent()
-    if not UnitExists("target") then return 0 end
-    local API = CleveRoids.NampowerAPI
-    local hp = API and API.GetUnitHealth and API.GetUnitHealth("target") or UnitHealth("target")
-    local max = API and API.GetUnitMaxHealth and API.GetUnitMaxHealth("target") or UnitHealthMax("target")
-    return max > 0 and (100 * hp / max) or 0
-end
-
 -- Cooldown uses original function directly
 function CleveRoids.GetCachedCooldown(name, ignoreGCD)
     return CleveRoids._GetCooldownUncached(name, ignoreGCD)
@@ -1828,22 +1803,6 @@ end
 
 -- ============================================================================
 
-function CleveRoids.ValidateLevel(unit, operator, amount)
-    if not unit or not operator or not amount then return false end
-    local level = UnitLevel(unit)
-
-    -- Treat skull/boss mobs (??) as level 63
-    if level == -1 then
-        level = 63
-    end
-
-    if level and CleveRoids.operators[operator] then
-        return CleveRoids.comparators[operator](level, amount)
-    end
-
-    return false
-end
-
 --- Validates a threat percentage conditional using server threat data.
 --- Usage: [threat:>80] [threat:<50] [threat:=100]
 --- operator: Comparison operator (>, <, =, >=, <=, ~=)
@@ -2245,59 +2204,6 @@ end
 
 -- TODO: refactor numeric comparisons...
 
--- Checks whether or not the given unit has power in percent vs the given amount
--- unit: The unit we're checking
--- operator: valid comparitive operator symbol
--- amount: The required amount
--- returns: True or false
-function CleveRoids.ValidatePower(unit, operator, amount)
-    if not unit or not operator or not amount then return false end
-    local power = UnitPower(unit)
-    local maxPower = UnitPowerMax(unit)
-    local powerPercent = maxPower > 0 and (100 * power / maxPower) or 0
-
-    if CleveRoids.operators[operator] then
-        return CleveRoids.comparators[operator](powerPercent, amount)
-    end
-
-    return false
-end
-
--- Validates a SPECIFIC power slot (Enum.PowerType: 0=Mana, 1=Rage, 3=Energy) as a
--- percentage, regardless of the unit's primary power -- so [mana]/[energy]/[rage]
--- read the right pool cross-form (druid mana in cat) and cross-unit (@target mana).
--- A unit with no such pool (max <= 0) fails rather than reading as 0% (avoids a
--- rageless caster satisfying [rage:<10]).
-function CleveRoids.ValidateTypedPower(unit, powerType, operator, amount)
-    if not unit or not operator or not amount then return false end
-    if not UnitExists(unit) then return false end
-    local maxPower = UnitPowerMax(unit, powerType)
-    if not maxPower or maxPower <= 0 then return false end
-    local powerPercent = 100 * UnitPower(unit, powerType) / maxPower
-
-    if CleveRoids.operators[operator] then
-        return CleveRoids.comparators[operator](powerPercent, amount)
-    end
-
-    return false
-end
-
--- Checks whether or not the given unit has current power vs the given amount
--- unit: The unit we're checking
--- operator: valid comparitive operator symbol
--- amount: The required amount
--- returns: True or false
-function CleveRoids.ValidateRawPower(unit, operator, amount)
-    if not unit or not operator or not amount then return false end
-    local power = UnitPower(unit)
-
-    if power and CleveRoids.operators[operator] then
-        return CleveRoids.comparators[operator](power, amount)
-    end
-
-    return false
-end
-
 -- Raw caster-form mana for druids. Read the mana power slot directly
 -- (0 = Enum.PowerType.Mana) so it works while shapeshifted, when the druid's
 -- primary power is rage/energy -- no SuperWoW 2nd-return-of-UnitMana needed.
@@ -2310,93 +2216,6 @@ function CleveRoids.ValidateDruidRawMana(unit, operator, amount)
 
     local cmp = CleveRoids.comparators and CleveRoids.comparators[operator]
     return cmp and cmp(casterMana, amount) or false
-end
-
--- Checks whether or not the given unit has a power deficit vs the amount specified
--- unit: The unit we're checking
--- operator: valid comparitive operator symbol
--- amount: The required amount
--- returns: True or false
-function CleveRoids.ValidatePowerLost(unit, operator, amount)
-    if not unit or not operator or not amount then return false end
-    local powerLost = UnitPowerMissing(unit)
-
-    if CleveRoids.operators[operator] then
-        return CleveRoids.comparators[operator](powerLost, amount)
-    end
-
-    return false
-end
-
--- Checks the given unit's spell haste percentage vs the given amount
--- unit: The unit we're checking
--- operator: valid comparitive operator symbol
--- amount: The required amount, in percent (0 = unhasted, negative = slowed)
--- returns: True or false
--- NOTE: the shared arg parser doesn't accept a sign on the amount, so a
--- specific negative threshold ([myspellhaste:<-10]) can't be written; use
--- [myspellhaste:<0] to test for being slowed at all.
-function CleveRoids.ValidateSpellHaste(unit, operator, amount)
-    if not unit or not operator or not amount then return false end
-    local haste = UnitSpellHaste(unit)
-
-    if CleveRoids.operators[operator] then
-        return CleveRoids.comparators[operator](haste, amount)
-    end
-
-    return false
-end
-
--- Checks whether or not the given unit has hp in percent vs the given amount
--- unit: The unit we're checking
--- operator: valid comparitive operator symbol
--- amount: The required amount
--- returns: True or false
-function CleveRoids.ValidateHp(unit, operator, amount)
-    if not unit or not operator or not amount then return false end
-    local API = CleveRoids.NampowerAPI
-    local hp = API and API.GetUnitHealth and API.GetUnitHealth(unit) or UnitHealth(unit)
-    local maxHp = API and API.GetUnitMaxHealth and API.GetUnitMaxHealth(unit) or UnitHealthMax(unit)
-    local hpPercent = maxHp > 0 and (100 * hp / maxHp) or 0
-
-    if CleveRoids.operators[operator] then
-        return CleveRoids.comparators[operator](hpPercent, amount)
-    end
-
-    return false
-end
-
--- Checks whether or not the given unit has hp vs the given amount
--- unit: The unit we're checking
--- operator: valid comparitive operator symbol
--- amount: The required amount
--- returns: True or false
-function CleveRoids.ValidateRawHp(unit, operator, amount)
-    if not unit or not operator or not amount then return false end
-    local API = CleveRoids.NampowerAPI
-    local rawhp = API and API.GetUnitHealth and API.GetUnitHealth(unit) or UnitHealth(unit)
-
-    if CleveRoids.operators[operator] then
-        return CleveRoids.comparators[operator](rawhp, amount)
-    end
-
-    return false
-end
-
--- Checks whether or not the given unit has an hp deficit vs the amount specified
--- unit: The unit we're checking
--- operator: valid comparitive operator symbol
--- amount: The required amount
--- returns: True or false
-function CleveRoids.ValidateHpLost(unit, operator, amount)
-    if not unit or not operator or not amount then return false end
-    local hpLost = UnitHealthMissing(unit)
-
-    if CleveRoids.operators[operator] then
-        return CleveRoids.comparators[operator](hpLost, amount)
-    end
-
-    return false
 end
 
 -- CreatureType.dbc ids by English name, so [type:Beast] matches on any client
@@ -3560,31 +3379,68 @@ local function ParseCountModeFilter(name)
     return nil, nil
 end
 
--- Builds a Keyword validator for a specific power slot (Enum.PowerType) read as a
--- percentage, mirroring [power]/[mypower]. condKey is the conditional name;
--- unitDefault is "player" (self) or "target" (@unit-overridable); powerType is the
--- Enum.PowerType id. Handles the multi-comparison (>50&<80) branch like [power].
-local function MakeTypedPowerKeyword(condKey, unitDefault, powerType)
+-- True when `value` passes `args`: every comparison of a multi-comparison
+-- (>50&<80), or the single operator and amount. A nil value passes nothing.
+local function Compare(value, args)
+    if value == nil then return false end
+    local comparators = CleveRoids.comparators
+    if args.comparisons then
+        for _, comp in ipairs(args.comparisons) do
+            local cmp = comparators[comp.operator]
+            if not cmp or not cmp(value, comp.amount) then return false end
+        end
+        return true
+    end
+    local cmp = comparators[args.operator]
+    return cmp ~= nil and args.amount ~= nil and cmp(value, args.amount)
+end
+
+-- Builds a keyword that compares a number read from a unit. unitDefault
+-- "player" reads the player; "target" reads the @unit, or the target. A unit that
+-- does not exist fails, and so does a nil from getValue(unit).
+local function MakeUnitValueKeyword(condKey, unitDefault, getValue)
     return function(conditionals)
+        local unit = (unitDefault == "player") and "player" or (conditionals.target or "target")
         return Multi(conditionals[condKey], function(args)
-            if type(args) ~= "table" then return false end
-            local unit = (unitDefault == "player") and "player" or (conditionals.target or "target")
-
-            if args.comparisons and type(args.comparisons) == "table" then
-                if not UnitExists(unit) then return false end
-                local maxPower = UnitPowerMax(unit, powerType)
-                if not maxPower or maxPower <= 0 then return false end
-                local powerPercent = 100 * UnitPower(unit, powerType) / maxPower
-                for _, comp in ipairs(args.comparisons) do
-                    if not CleveRoids.operators[comp.operator] then return false end
-                    if not CleveRoids.comparators[comp.operator](powerPercent, comp.amount) then return false end
-                end
-                return true
-            end
-
-            return CleveRoids.ValidateTypedPower(unit, powerType, args.operator, args.amount)
+            return type(args) == "table" and UnitExists(unit) and Compare(getValue(unit), args)
         end, conditionals, condKey)
     end
+end
+
+-- Health as a percentage, from Nampower's absolute values (UnitHealth is a
+-- percentage outside the group)
+local function HealthPercent(unit)
+    local API = CleveRoids.NampowerAPI
+    local maxHp = API.GetUnitMaxHealth(unit)
+    return maxHp > 0 and (100 * API.GetUnitHealth(unit) / maxHp) or 0
+end
+
+local function RawHealth(unit)
+    return CleveRoids.NampowerAPI.GetUnitHealth(unit)
+end
+
+-- The unit's primary power as a percentage
+local function PowerPercent(unit)
+    local maxPower = UnitPowerMax(unit)
+    return maxPower > 0 and (100 * UnitPower(unit) / maxPower) or 0
+end
+
+-- One power slot (Enum.PowerType: 0=Mana, 1=Rage, 3=Energy) as a percentage,
+-- whatever the unit's primary power -- so [mana]/[energy]/[rage] read the right
+-- pool cross-form (druid mana in cat) and cross-unit (@target mana). A unit with
+-- no such pool fails rather than reading 0% (a rageless caster is not [rage:<10]).
+local function TypedPowerPercent(powerType)
+    return function(unit)
+        local maxPower = UnitPowerMax(unit, powerType)
+        if not maxPower or maxPower <= 0 then return nil end
+        return 100 * UnitPower(unit, powerType) / maxPower
+    end
+end
+
+-- Skull/boss mobs (??) count as level 63
+local function EffectiveLevel(unit)
+    local level = UnitLevel(unit)
+    return level == -1 and 63 or level
 end
 
 local PET_HAPPINESS_STATES = {
@@ -4558,118 +4414,24 @@ CleveRoids.Keywords = {
         return not CleveRoids.ClassicAPI.UnitHasDispelType(conditionals.target, "any", true)
     end,
 
-    power = function(conditionals)
-        return Multi(conditionals.power, function(args)
-            if type(args) ~= "table" then return false end
+    power = MakeUnitValueKeyword("power", "target", PowerPercent),
 
-            -- Handle multi-comparison (e.g., >50&<80)
-            if args.comparisons and type(args.comparisons) == "table" then
-                local unit = conditionals.target or "target"
-                if not UnitExists(unit) then return false end
-                local powerPercent = 100 / UnitManaMax(unit) * UnitMana(unit)
-
-                -- ALL comparisons must pass (AND logic)
-                for _, comp in ipairs(args.comparisons) do
-                    if not CleveRoids.operators[comp.operator] then
-                        return false
-                    end
-                    if not CleveRoids.comparators[comp.operator](powerPercent, comp.amount) then
-                        return false
-                    end
-                end
-                return true
-            end
-
-            return CleveRoids.ValidatePower(conditionals.target or "target", args.operator, args.amount)
-        end, conditionals, "power")
-    end,
-
-    mypower = function(conditionals)
-        return Multi(conditionals.mypower, function(args)
-            if type(args) ~= "table" then return false end
-
-            -- Handle multi-comparison (e.g., >50&<80)
-            if args.comparisons and type(args.comparisons) == "table" then
-                -- PERFORMANCE: Use cached player power
-                local powerPercent = CleveRoids.GetCachedPlayerPowerPercent()
-
-                -- ALL comparisons must pass (AND logic)
-                for _, comp in ipairs(args.comparisons) do
-                    if not CleveRoids.operators[comp.operator] then
-                        return false
-                    end
-                    if not CleveRoids.comparators[comp.operator](powerPercent, comp.amount) then
-                        return false
-                    end
-                end
-                return true
-            end
-
-            return CleveRoids.ValidatePower("player", args.operator, args.amount)
-        end, conditionals, "mypower")
-    end,
+    mypower = MakeUnitValueKeyword("mypower", "player", PowerPercent),
 
     -- Type-specific power reads (percentage), for the SPECIFIC slot rather than the
     -- unit's primary power. No prefix = target (@unit-overridable), my = player.
     -- e.g. [@target,mana:<15] catches a near-OOM caster; [myenergy:>50] gates a
     -- druid's cat rotation regardless of form.
-    mana = MakeTypedPowerKeyword("mana", "target", 0),
-    mymana = MakeTypedPowerKeyword("mymana", "player", 0),
-    rage = MakeTypedPowerKeyword("rage", "target", 1),
-    myrage = MakeTypedPowerKeyword("myrage", "player", 1),
-    energy = MakeTypedPowerKeyword("energy", "target", 3),
-    myenergy = MakeTypedPowerKeyword("myenergy", "player", 3),
+    mana = MakeUnitValueKeyword("mana", "target", TypedPowerPercent(0)),
+    mymana = MakeUnitValueKeyword("mymana", "player", TypedPowerPercent(0)),
+    rage = MakeUnitValueKeyword("rage", "target", TypedPowerPercent(1)),
+    myrage = MakeUnitValueKeyword("myrage", "player", TypedPowerPercent(1)),
+    energy = MakeUnitValueKeyword("energy", "target", TypedPowerPercent(3)),
+    myenergy = MakeUnitValueKeyword("myenergy", "player", TypedPowerPercent(3)),
 
-    rawpower = function(conditionals)
-        return Multi(conditionals.rawpower, function(args)
-            if type(args) ~= "table" then return false end
+    rawpower = MakeUnitValueKeyword("rawpower", "target", UnitPower),
 
-            -- Handle multi-comparison (e.g., >500&<1000)
-            if args.comparisons and type(args.comparisons) == "table" then
-                local unit = conditionals.target or "target"
-                if not UnitExists(unit) then return false end
-                local power = UnitMana(unit)
-
-                -- ALL comparisons must pass (AND logic)
-                for _, comp in ipairs(args.comparisons) do
-                    if not CleveRoids.operators[comp.operator] then
-                        return false
-                    end
-                    if not CleveRoids.comparators[comp.operator](power, comp.amount) then
-                        return false
-                    end
-                end
-                return true
-            end
-
-            return CleveRoids.ValidateRawPower(conditionals.target or "target", args.operator, args.amount)
-        end, conditionals, "rawpower")
-    end,
-
-    myrawpower = function(conditionals)
-        return Multi(conditionals.myrawpower, function(args)
-            if type(args) ~= "table" then return false end
-
-            -- Handle multi-comparison (e.g., >500&<1000)
-            if args.comparisons and type(args.comparisons) == "table" then
-                -- PERFORMANCE: Use cached player power
-                local power = CleveRoids.GetCachedPlayerPower()
-
-                -- ALL comparisons must pass (AND logic)
-                for _, comp in ipairs(args.comparisons) do
-                    if not CleveRoids.operators[comp.operator] then
-                        return false
-                    end
-                    if not CleveRoids.comparators[comp.operator](power, comp.amount) then
-                        return false
-                    end
-                end
-                return true
-            end
-
-            return CleveRoids.ValidateRawPower("player", args.operator, args.amount)
-        end, conditionals, "myrawpower")
-    end,
+    myrawpower = MakeUnitValueKeyword("myrawpower", "player", UnitPower),
 
     druidmana = function(conditionals)
         return Multi(conditionals.druidmana, function(args)
@@ -4678,185 +4440,27 @@ CleveRoids.Keywords = {
         end, conditionals, "druidmana")
     end,
 
-    powerlost = function(conditionals)
-        return Multi(conditionals.powerlost, function(args)
-            if type(args) ~= "table" then return false end
-            return CleveRoids.ValidatePowerLost(conditionals.target, args.operator, args.amount)
-        end, conditionals, "powerlost")
-    end,
+    powerlost = MakeUnitValueKeyword("powerlost", "target", UnitPowerMissing),
 
-    mypowerlost = function(conditionals)
-        return Multi(conditionals.mypowerlost, function(args)
-            if type(args) ~= "table" then return false end
-            return CleveRoids.ValidatePowerLost("player", args.operator, args.amount)
-        end, conditionals, "mypowerlost")
-    end,
+    mypowerlost = MakeUnitValueKeyword("mypowerlost", "player", UnitPowerMissing),
 
-    hp = function(conditionals)
-        return Multi(conditionals.hp, function(args)
-            if type(args) ~= "table" then return false end
+    hp = MakeUnitValueKeyword("hp", "target", HealthPercent),
 
-            -- Handle multi-comparison (e.g., >50&<80)
-            if args.comparisons and type(args.comparisons) == "table" then
-                local unit = conditionals.target or "target"
-                if not UnitExists(unit) then return false end
+    level = MakeUnitValueKeyword("level", "target", EffectiveLevel),
 
-                -- PERFORMANCE: Use cached health for target
-                local hp
-                if unit == "target" then
-                    hp = CleveRoids.GetCachedTargetHealthPercent()
-                else
-                    local maxHp = UnitHealthMax(unit)
-                    hp = maxHp > 0 and (100 * UnitHealth(unit) / maxHp) or 0
-                end
+    mylevel = MakeUnitValueKeyword("mylevel", "player", EffectiveLevel),
 
-                -- ALL comparisons must pass (AND logic)
-                for _, comp in ipairs(args.comparisons) do
-                    if not CleveRoids.operators[comp.operator] then
-                        return false
-                    end
-                    if not CleveRoids.comparators[comp.operator](hp, comp.amount) then
-                        return false
-                    end
-                end
-                return true
-            end
+    myspellhaste = MakeUnitValueKeyword("myspellhaste", "player", UnitSpellHaste),
 
-            return CleveRoids.ValidateHp(conditionals.target or "target", args.operator, args.amount)
-        end, conditionals, "hp")
-    end,
+    myhp = MakeUnitValueKeyword("myhp", "player", HealthPercent),
 
-    level = function(conditionals)
-        return Multi(conditionals.level, function(args)
-            if type(args) ~= "table" then return false end
+    rawhp = MakeUnitValueKeyword("rawhp", "target", RawHealth),
 
-            -- Handle multi-comparison (e.g., >50&<60)
-            if args.comparisons and type(args.comparisons) == "table" then
-                local unit = conditionals.target or "target"
-                if not UnitExists(unit) then return false end
-                local level = UnitLevel(unit)
+    myrawhp = MakeUnitValueKeyword("myrawhp", "player", RawHealth),
 
-                -- Treat skull/boss mobs (??) as level 63
-                if level == -1 then
-                    level = 63
-                end
+    hplost = MakeUnitValueKeyword("hplost", "target", UnitHealthMissing),
 
-                -- ALL comparisons must pass (AND logic)
-                for _, comp in ipairs(args.comparisons) do
-                    if not CleveRoids.operators[comp.operator] then
-                        return false
-                    end
-                    if not CleveRoids.comparators[comp.operator](level, comp.amount) then
-                        return false
-                    end
-                end
-                return true
-            end
-
-            return CleveRoids.ValidateLevel(conditionals.target or "target", args.operator, args.amount)
-        end, conditionals, "level")
-    end,
-
-    mylevel = function(conditionals)
-        return Multi(conditionals.mylevel, function(args)
-            if type(args) ~= "table" then return false end
-
-            -- Handle multi-comparison (e.g., >50&<60)
-            if args.comparisons and type(args.comparisons) == "table" then
-                local level = UnitLevel("player")
-
-                -- ALL comparisons must pass (AND logic)
-                for _, comp in ipairs(args.comparisons) do
-                    if not CleveRoids.operators[comp.operator] then
-                        return false
-                    end
-                    if not CleveRoids.comparators[comp.operator](level, comp.amount) then
-                        return false
-                    end
-                end
-                return true
-            end
-
-            return CleveRoids.ValidateLevel("player", args.operator, args.amount)
-        end, conditionals, "mylevel")
-    end,
-
-    myspellhaste = function(conditionals)
-        return Multi(conditionals.myspellhaste, function(args)
-            if type(args) ~= "table" then return false end
-
-            -- Handle multi-comparison (e.g., >50&<80)
-            if args.comparisons and type(args.comparisons) == "table" then
-                local haste = UnitSpellHaste("player")
-
-                -- ALL comparisons must pass (AND logic)
-                for _, comp in ipairs(args.comparisons) do
-                    if not CleveRoids.operators[comp.operator] then
-                        return false
-                    end
-                    if not CleveRoids.comparators[comp.operator](haste, comp.amount) then
-                        return false
-                    end
-                end
-                return true
-            end
-
-            return CleveRoids.ValidateSpellHaste("player", args.operator, args.amount)
-        end, conditionals, "myspellhaste")
-    end,
-
-    myhp = function(conditionals)
-        return Multi(conditionals.myhp, function(args)
-            if type(args) ~= "table" then return false end
-
-            -- Handle multi-comparison (e.g., >50&<80)
-            if args.comparisons and type(args.comparisons) == "table" then
-                -- PERFORMANCE: Use cached player health
-                local hp = CleveRoids.GetCachedPlayerHealthPercent()
-
-                -- ALL comparisons must pass (AND logic)
-                for _, comp in ipairs(args.comparisons) do
-                    if not CleveRoids.operators[comp.operator] then
-                        return false
-                    end
-                    if not CleveRoids.comparators[comp.operator](hp, comp.amount) then
-                        return false
-                    end
-                end
-                return true
-            end
-
-            return CleveRoids.ValidateHp("player", args.operator, args.amount)
-        end, conditionals, "myhp")
-    end,
-
-    rawhp = function(conditionals)
-        return Multi(conditionals.rawhp, function(args)
-            if type(args) ~= "table" then return false end
-            return CleveRoids.ValidateRawHp(conditionals.target or "target", args.operator, args.amount)
-        end, conditionals, "rawhp")
-    end,
-
-    myrawhp = function(conditionals)
-        return Multi(conditionals.myrawhp, function(args)
-            if type(args) ~= "table" then return false end
-            return CleveRoids.ValidateRawHp("player", args.operator, args.amount)
-        end, conditionals, "myrawhp")
-    end,
-
-    hplost = function(conditionals)
-        return Multi(conditionals.hplost, function(args)
-            if type(args) ~= "table" then return false end
-            return CleveRoids.ValidateHpLost(conditionals.target, args.operator, args.amount)
-        end, conditionals, "hplost")
-    end,
-
-    myhplost = function(conditionals)
-        return Multi(conditionals.myhplost, function(args)
-            if type(args) ~= "table" then return false end
-            return CleveRoids.ValidateHpLost("player", args.operator, args.amount)
-        end, conditionals, "myhplost")
-    end,
+    myhplost = MakeUnitValueKeyword("myhplost", "player", UnitHealthMissing),
 
     type = function(conditionals)
         return Or(conditionals.type, function(unittype)
