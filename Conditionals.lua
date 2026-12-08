@@ -42,16 +42,6 @@ local function GetLowercaseString(str)
     return c
 end
 
--- Direct passthrough functions (no caching overhead for normal usage)
-function CleveRoids.GetCachedTime()
-    return GetTime()
-end
-
--- Cooldown uses original function directly
-function CleveRoids.GetCachedCooldown(name, ignoreGCD)
-    return CleveRoids._GetCooldownUncached(name, ignoreGCD)
-end
-
 -- ============================================================================
 -- PERFORMANCE: Unified item location lookup using CleveRoids.Items cache
 -- Returns: { type="inventory"|"bag", inventoryID=N } or { type="bag", bag=N, slot=N }
@@ -2177,9 +2167,8 @@ function CleveRoids.ValidateCooldown(args, ignoreGCD)
         end
     end
 
-    -- PERFORMANCE: GetCooldown is now cached per-frame
     local expires = CleveRoids.GetCooldown(args.name, ignoreGCD)
-    local now = CleveRoids.GetCachedTime()
+    local now = GetTime()
 
     if not args.operator and not args.amount then
         return expires > now
@@ -2759,9 +2748,8 @@ function CleveRoids.ValidateWeaponEnchant(slot, value)
     return EnchantValueMatches(value, enchantID)
 end
 
--- TODO: Look into https://github.com/Stanzilla/WoWUIBugs/issues/47 if needed
--- PERFORMANCE: Uncached version - called by GetCachedCooldown
-function CleveRoids._GetCooldownUncached(name, ignoreGCD)
+-- Absolute time a spell's or item's cooldown ends, or 0 when it is ready
+function CleveRoids.GetCooldown(name, ignoreGCD)
     if not name then return 0 end
 
     -- Check if it's a spell first
@@ -2777,15 +2765,10 @@ function CleveRoids._GetCooldownUncached(name, ignoreGCD)
 
     -- Convert remaining seconds to absolute expiry time
     if remaining and remaining > 0 then
-        return CleveRoids.GetCachedTime() + remaining
+        return GetTime() + remaining
     end
 
     return 0
-end
-
--- PERFORMANCE: Cached wrapper - use this for conditional checks
-function CleveRoids.GetCooldown(name, ignoreGCD)
-    return CleveRoids.GetCachedCooldown(name, ignoreGCD)
 end
 
 -- TODO: Look into https://github.com/Stanzilla/WoWUIBugs/issues/47 if needed
