@@ -58,7 +58,7 @@ See the **[Wiki](https://github.com/brues-code/SuperCleveRoidMacros/wiki)** for 
 ## Known Issues
 
 - Action-bar macros are identified by slot, so blank or duplicate macro names are fine. Only macros referenced *by name* (`{MacroName}` nesting, `/runmacro "Name"`) still need a unique name to disambiguate.
-- Debuff time-left conditionals only work on own debuffs unless pfUI libdebuff or Cursive has data
+- Debuff time left is unknown for a debuff applied before you logged in or reloaded; it counts as 0 seconds
 - Macro line length: 261 characters max (MacroLengthWarn extension prevents crashes)
 
 ## Supported Addons
