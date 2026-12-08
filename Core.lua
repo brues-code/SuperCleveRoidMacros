@@ -784,73 +784,13 @@ function CleveRoids.GetActiveAction(slot)
     return action and action.active
 end
 
--- PERFORMANCE: Static buffer for arg backup
-local _originalArgsBuffer = CleveRoids._originalArgsBuffer
-
--- Prebuilt global names. Building "arg" .. i inline cost a concatenation per
--- iteration, three ten-iteration loops per call, on a function that runs once per
--- action slot (up to 120 per full index).
-local ARG_GLOBALS = {
-    "arg1", "arg2", "arg3", "arg4", "arg5",
-    "arg6", "arg7", "arg8", "arg9", "arg10",
-}
-
--- Takes eventArg explicitly rather than `...`: in 1.12's Lua 5.0 a vararg function
--- allocates an `arg` table on every call, and every caller passes exactly one extra
--- value (the slot). The old arg.n fan-out below collapsed to a single case.
+-- Tell third-party bars (pfUI, Bongos, UltimaMacros) that a managed slot changed.
+-- Blizzard's buttons need nothing: C_Macro.SetMacroDisplay repaints every slot
+-- holding the macro through the engine's own notifier, which fires a real
+-- ACTIONBAR_SLOT_CHANGED. The handlers stay for bars that keep their own state and
+-- for macros the engine cannot repaint (SuperMacro, UltimaMacros).
 function CleveRoids.SendEventForAction(slot, event, eventArg)
-    local old_this = this
-
-    -- PERFORMANCE: Reuse static buffer instead of creating table each call
-    local original_global_args = _originalArgsBuffer
-    for i = 1, 10 do
-        original_global_args[i] = _G[ARG_GLOBALS[i]]
-    end
-
-    _G.arg1 = eventArg
-    for i = 2, 10 do
-        _G[ARG_GLOBALS[i]] = nil
-    end
-
-    local button_to_call_event_on
-    local page = floor((slot - 1) / NUM_ACTIONBAR_BUTTONS) + 1
-    local pageSlot = slot - (page - 1) * NUM_ACTIONBAR_BUTTONS
-
-    if slot >= 73 then
-        button_to_call_event_on = _G["BonusActionButton" .. pageSlot]
-    elseif slot >= 61 then
-        button_to_call_event_on = _G["MultiBarBottomLeftButton" .. pageSlot]
-    elseif slot >= 49 then
-        button_to_call_event_on = _G["MultiBarBottomRightButton" .. pageSlot]
-    elseif slot >= 37 then
-        button_to_call_event_on = _G["MultiBarLeftButton" .. pageSlot]
-    elseif slot >= 25 then
-        button_to_call_event_on = _G["MultiBarRightButton" .. pageSlot]
-    end
-
-    if button_to_call_event_on then
-        this = button_to_call_event_on
-        ActionButton_OnEvent(event)
-    end
-
-    if page == CURRENT_ACTIONBAR_PAGE then
-        local main_bar_button = _G["ActionButton" .. pageSlot]
-        if main_bar_button and main_bar_button ~= button_to_call_event_on then
-            this = main_bar_button
-            ActionButton_OnEvent(event)
-        elseif not button_to_call_event_on and main_bar_button then
-             this = main_bar_button
-             ActionButton_OnEvent(event)
-        end
-    end
-
-    this = old_this
-
-    for i = 1, 10 do
-        _G[ARG_GLOBALS[i]] = original_global_args[i]
-    end
-
-    -- FIX: Skip addon handler calls during initial indexing to prevent 120 rapid calls
+    -- Skip addon handler calls during initial indexing to prevent 120 rapid calls
     if CleveRoids._suppressActionHandlers then
         return
     end
@@ -3261,19 +3201,6 @@ function CleveRoids.OnUpdate(self)
             CR.PublishAllDisplays()
 
             CR.lastUpdate = time
-
-            -- FIX: Force refresh ALL Blizzard action buttons after initialization
-            -- Blizzard queries IsUsableAction during login before we're ready,
-            -- caching the wrong state. We must force a re-query for all buttons.
-            -- SKIP for pfUI users - pfUI handles its own button updates and this
-            -- would trigger 120 rapid handler calls causing issues.
-            if not (pfUI and pfUI.bars) then
-                for slot = 1, 120 do
-                    if CR.Actions[slot] then
-                        CR.SendEventForAction(slot, "ACTIONBAR_SLOT_CHANGED", slot)
-                    end
-                end
-            end
         end
         return
     end
@@ -3602,17 +3529,6 @@ function CleveRoids.Frame:PLAYER_ENTERING_WORLD()
 
     -- Refresh all action states after zone transition
     CleveRoids.TestForAllActiveActions()
-
-    -- FIX: Force Blizzard buttons to re-query IsUsableAction
-    -- Loading screen causes UI rebuild which can cache stale button states
-    -- SKIP for pfUI users - pfUI handles its own button updates
-    if not (pfUI and pfUI.bars) then
-        for slot = 1, 120 do
-            if CleveRoids.Actions[slot] then
-                CleveRoids.SendEventForAction(slot, "ACTIONBAR_SLOT_CHANGED", slot)
-            end
-        end
-    end
 end
 
 -- Simplified PLAYER_LOGIN - requirements already checked

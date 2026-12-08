@@ -145,9 +145,6 @@ CleveRoids._actionsToSlotsBuffer = {}
 CleveRoids._slotsBuffer = {}
 CleveRoids._actionsListBuffer = {}
 
--- PERFORMANCE: Static buffer for arg backup in SendEventForAction
-CleveRoids._originalArgsBuffer = {}
-
 -- KEYED DEBUG: Only prints when the message for a given key changes from last print.
 -- Usage: CleveRoids.DebugChanged("immunity_moonfire", formatted_msg)
 -- Prevents spam when the same state is reported repeatedly (e.g., per-frame or per-eval).
