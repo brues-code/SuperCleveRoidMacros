@@ -3080,18 +3080,19 @@ end
 
 -- TODO: Look into https://github.com/Stanzilla/WoWUIBugs/issues/47 if needed
 -- Returns the cooldown of the given spellName or nil if no such spell was found
+local spellCooldownBuf = {}
+
 function CleveRoids.GetSpellCooldown(spellName, ignoreGCD)
     if not spellName then return 0 end
 
     local spell = CleveRoids.GetSpell(spellName)
     if not spell then return 0 end
 
-    local start, cd = GetSpellCooldown(spell.spellSlot, spell.bookType)
-    if ignoreGCD and cd and cd > 0 and cd <= 1.5 then
+    local info = C_Spell.GetSpellCooldown(spell.id, spellCooldownBuf)
+    if not info or (ignoreGCD and info.isOnGCD) then
         return 0
-    else
-        return (start + cd)
     end
+    return info.startTime + info.duration
 end
 
 -- Check if an item exists in bags or equipped
