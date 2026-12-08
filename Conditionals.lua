@@ -1803,91 +1803,6 @@ end
 
 -- ============================================================================
 
---- Validates a threat percentage conditional using server threat data.
---- Usage: [threat:>80] [threat:<50] [threat:=100]
---- operator: Comparison operator (>, <, =, >=, <=, ~=)
---- amount: Threat percentage (0-100+, where 100 = will pull aggro)
---- returns: True if playerThreat [operator] amount
---- Note: Requires TWThreat addon to be running (sends threat requests to server)
-function CleveRoids.ValidateThreat(operator, amount)
-    if not operator or not amount then return false end
-
-    -- Get threat percentage from parsed server data
-    local threatpct = CleveRoids.GetPlayerThreatPercent()
-
-    -- No threat data available
-    if threatpct == nil then
-        return false
-    end
-
-    -- Compare threat percentage against threshold
-    if CleveRoids.operators[operator] then
-        return CleveRoids.comparators[operator](threatpct, amount)
-    end
-
-    return false
-end
-
---- Validates a Time-To-Kill conditional using TimeToKill addon.
---- Usage: [ttk:<10] [ttk:>30] [ttk:=5]
---- operator: Comparison operator (>, <, =, >=, <=, ~=)
---- amount: Time in seconds until target death
---- returns: True if TTK [operator] amount
-function CleveRoids.ValidateTTK(operator, amount)
-    if not operator or not amount then return false end
-
-    -- Check if TimeToKill is loaded
-    if type(TimeToKill) ~= "table" or type(TimeToKill.GetTTK) ~= "function" then
-        -- Only show error once per session
-        if not CleveRoids._ttkErrorShown then
-            DEFAULT_CHAT_FRAME:AddMessage("|cffff0000[SuperCleveRoidMacros]|r The [ttk] conditional requires the TimeToKill addon.", 1, 0.5, 0.5)
-            CleveRoids._ttkErrorShown = true
-        end
-        return false
-    end
-
-    local ttk = TimeToKill.GetTTK()
-    if ttk == nil then
-        return false -- Not tracking TTK
-    end
-
-    -- Compare TTK against threshold
-    if CleveRoids.operators[operator] then
-        return CleveRoids.comparators[operator](ttk, amount)
-    end
-
-    return false
-end
-
---- Validates a Time-To-Execute conditional using TimeToKill addon.
---- Usage: [tte:<5] [tte:>10]
---- operator: Comparison operator (>, <, =, >=, <=, ~=)
---- amount: Time in seconds until target reaches 20% HP
---- returns: True if TTE [operator] amount
-function CleveRoids.ValidateTTE(operator, amount)
-    if not operator or not amount then return false end
-
-    -- Check if TimeToKill is loaded
-    if type(TimeToKill) ~= "table" or type(TimeToKill.GetTTE) ~= "function" then
-        if not CleveRoids._ttkErrorShown then
-            DEFAULT_CHAT_FRAME:AddMessage("|cffff0000[SuperCleveRoidMacros]|r The [tte] conditional requires the TimeToKill addon.", 1, 0.5, 0.5)
-            CleveRoids._ttkErrorShown = true
-        end
-        return false
-    end
-
-    local tte = TimeToKill.GetTTE()
-    if tte == nil then
-        return false -- Not tracking or already in execute phase
-    end
-
-    if CleveRoids.operators[operator] then
-        return CleveRoids.comparators[operator](tte, amount)
-    end
-
-    return false
-end
-
 -- ============================================================================
 -- MOVEMENT SPEED DETECTION
 -- ============================================================================
@@ -1906,24 +1821,6 @@ end
 function CleveRoids.IsPlayerMoving()
     local cur = GetUnitSpeed("player") or 0
     return cur > 0 or IsFalling()
-end
-
---- Validates a movement speed conditional.
---- Usage: [moving:>100] [moving:<50] [moving:=0]
---- operator: Comparison operator (>, <, =, >=, <=, ~=)
---- amount: Speed percentage (100 = normal run speed)
---- returns: True if speed [operator] amount
-function CleveRoids.ValidateMovingSpeed(operator, amount)
-    if not operator or not amount then return false end
-
-    local speed = CleveRoids.GetPlayerSpeed()
-
-    -- Compare speed against threshold
-    if CleveRoids.operators[operator] then
-        return CleveRoids.comparators[operator](speed, amount)
-    end
-
-    return false
 end
 
 -- ============================================================================
@@ -3407,6 +3304,43 @@ local function MakeUnitValueKeyword(condKey, unitDefault, getValue)
     end
 end
 
+-- Builds a keyword comparing getValue() with each argument, or with `negated`
+-- its no- form. A nil value (no data) fails the keyword and passes the no- form.
+local function MakeValueKeyword(condKey, getValue, negated)
+    if negated then
+        return function(conditionals)
+            return NegatedMulti(conditionals[condKey], function(args)
+                return type(args) == "table" and not Compare(getValue(), args)
+            end, conditionals, condKey)
+        end
+    end
+    return function(conditionals)
+        return Multi(conditionals[condKey], function(args)
+            return type(args) == "table" and Compare(getValue(), args)
+        end, conditionals, condKey)
+    end
+end
+
+local function ThreatPercent()
+    return CleveRoids.GetPlayerThreatPercent()
+end
+
+-- TimeToKill's estimate (fnName GetTTK or GetTTE), or nil while it has none.
+-- Without the addon, warns once and returns nil.
+local function TimeToKillValue(fnName)
+    if type(TimeToKill) ~= "table" or type(TimeToKill[fnName]) ~= "function" then
+        if not CleveRoids._ttkErrorShown then
+            DEFAULT_CHAT_FRAME:AddMessage("|cffff0000[SuperCleveRoidMacros]|r The [ttk] and [tte] conditionals require the TimeToKill addon.", 1, 0.5, 0.5)
+            CleveRoids._ttkErrorShown = true
+        end
+        return nil
+    end
+    return TimeToKill[fnName]()
+end
+
+local function TimeToKillSeconds() return TimeToKillValue("GetTTK") end
+local function TimeToExecuteSeconds() return TimeToKillValue("GetTTE") end
+
 -- Health as a percentage, from Nampower's absolute values (UnitHealth is a
 -- percentage outside the group)
 local function HealthPercent(unit)
@@ -4887,40 +4821,9 @@ CleveRoids.Keywords = {
 
     stat = function(conditionals)
         return Multi(conditionals.stat, function(args)
-            if type(args) ~= "table" or not args.name then
-                return false -- Malformed arguments from the parser.
-            end
-
-            local stat_key = string.lower(args.name)
-            local get_stat_func = stat_checks[stat_key]
-
-            if not get_stat_func then
-                return false -- The requested stat key is invalid.
-            end
-
-            local current_value = get_stat_func()
-            if not current_value then return false end
-
-            -- Check if this is a multi-comparison stat conditional
-            -- args.comparisons will be a table of {operator=, amount=} if multiple
-            if args.comparisons and type(args.comparisons) == "table" then
-                -- ALL comparisons must pass (AND logic)
-                for _, comp in ipairs(args.comparisons) do
-                    if not CleveRoids.comparators[comp.operator] then
-                        return false -- Invalid operator
-                    end
-                    if not CleveRoids.comparators[comp.operator](current_value, comp.amount) then
-                        return false -- One comparison failed, so the whole conditional fails
-                    end
-                end
-                return true -- All comparisons passed
-            else
-                -- Single comparison (backward compatibility)
-                if not args.operator or not args.amount then
-                    return false
-                end
-                return CleveRoids.comparators[args.operator](current_value, args.amount)
-            end
+            if type(args) ~= "table" or not args.name then return false end
+            local getStat = stat_checks[string.lower(args.name)]
+            return getStat ~= nil and Compare(getStat(), args)
         end, conditionals, "stat")
     end,
 
@@ -4928,37 +4831,9 @@ CleveRoids.Keywords = {
     -- Usage: [nostat:agi>100] = true if NOT (agi > 100), i.e., agi <= 100
     nostat = function(conditionals)
         return NegatedMulti(conditionals.nostat, function(args)
-            if type(args) ~= "table" or not args.name then
-                return true -- Malformed = negation passes
-            end
-
-            local stat_key = string.lower(args.name)
-            local get_stat_func = stat_checks[stat_key]
-
-            if not get_stat_func then
-                return true -- Invalid stat = negation passes
-            end
-
-            local current_value = get_stat_func()
-            if not current_value then return true end
-
-            -- Handle multi-comparison
-            if args.comparisons and type(args.comparisons) == "table" then
-                for _, comp in ipairs(args.comparisons) do
-                    if not CleveRoids.comparators[comp.operator] then
-                        return true
-                    end
-                    if not CleveRoids.comparators[comp.operator](current_value, comp.amount) then
-                        return true -- One failed = negation passes
-                    end
-                end
-                return false -- All passed = negation fails
-            else
-                if not args.operator or not args.amount then
-                    return true
-                end
-                return not CleveRoids.comparators[args.operator](current_value, args.amount)
-            end
+            if type(args) ~= "table" or not args.name then return true end
+            local getStat = stat_checks[string.lower(args.name)]
+            return not (getStat and Compare(getStat(), args))
         end, conditionals, "nostat")
     end,
 
@@ -5577,185 +5452,24 @@ CleveRoids.Keywords = {
     -- Usage: [threat:>80] - true if threat is above 80%
     -- 100% = will pull aggro
     -- Note: Requires TWThreat addon to request threat data from server
-    threat = function(conditionals)
-        return Multi(conditionals.threat, function(args)
-            if type(args) ~= "table" then return false end
-
-            -- Handle multi-comparison (e.g., >50&<90)
-            if args.comparisons and type(args.comparisons) == "table" then
-                local threatpct = CleveRoids.GetPlayerThreatPercent()
-                if threatpct == nil then return false end
-
-                -- ALL comparisons must pass (AND logic)
-                for _, comp in ipairs(args.comparisons) do
-                    if not CleveRoids.operators[comp.operator] then
-                        return false
-                    end
-                    if not CleveRoids.comparators[comp.operator](threatpct, comp.amount) then
-                        return false
-                    end
-                end
-                return true
-            end
-
-            return CleveRoids.ValidateThreat(args.operator, args.amount)
-        end, conditionals, "threat")
-    end,
+    threat = MakeValueKeyword("threat", ThreatPercent),
 
     -- Negated threat conditional
-    nothreat = function(conditionals)
-        return NegatedMulti(conditionals.nothreat, function(args)
-            if type(args) ~= "table" then return false end
-
-            if args.comparisons and type(args.comparisons) == "table" then
-                local threatpct = CleveRoids.GetPlayerThreatPercent()
-                if threatpct == nil then return true end
-
-                for _, comp in ipairs(args.comparisons) do
-                    if not CleveRoids.operators[comp.operator] then
-                        return true
-                    end
-                    if not CleveRoids.comparators[comp.operator](threatpct, comp.amount) then
-                        return true
-                    end
-                end
-                return false
-            end
-
-            return not CleveRoids.ValidateThreat(args.operator, args.amount)
-        end, conditionals, "nothreat")
-    end,
+    nothreat = MakeValueKeyword("nothreat", ThreatPercent, true),
 
     -- Time-To-Kill conditional (requires TimeToKill addon)
     -- Usage: [ttk:<10] - true if target will die in less than 10 seconds
-    ttk = function(conditionals)
-        return Multi(conditionals.ttk, function(args)
-            if type(args) ~= "table" then return false end
-
-            -- Handle multi-comparison (e.g., >5&<15)
-            if args.comparisons and type(args.comparisons) == "table" then
-                if type(TimeToKill) ~= "table" or type(TimeToKill.GetTTK) ~= "function" then
-                    if not CleveRoids._ttkErrorShown then
-                        DEFAULT_CHAT_FRAME:AddMessage("|cffff0000[SuperCleveRoidMacros]|r The [ttk] conditional requires the TimeToKill addon.", 1, 0.5, 0.5)
-                        CleveRoids._ttkErrorShown = true
-                    end
-                    return false
-                end
-
-                local ttk = TimeToKill.GetTTK()
-                if ttk == nil then return false end
-
-                for _, comp in ipairs(args.comparisons) do
-                    if not CleveRoids.operators[comp.operator] then
-                        return false
-                    end
-                    if not CleveRoids.comparators[comp.operator](ttk, comp.amount) then
-                        return false
-                    end
-                end
-                return true
-            end
-
-            return CleveRoids.ValidateTTK(args.operator, args.amount)
-        end, conditionals, "ttk")
-    end,
+    ttk = MakeValueKeyword("ttk", TimeToKillSeconds),
 
     -- Negated TTK conditional
-    nottk = function(conditionals)
-        return NegatedMulti(conditionals.nottk, function(args)
-            if type(args) ~= "table" then return false end
-
-            if args.comparisons and type(args.comparisons) == "table" then
-                if type(TimeToKill) ~= "table" or type(TimeToKill.GetTTK) ~= "function" then
-                    if not CleveRoids._ttkErrorShown then
-                        DEFAULT_CHAT_FRAME:AddMessage("|cffff0000[SuperCleveRoidMacros]|r The [ttk] conditional requires the TimeToKill addon.", 1, 0.5, 0.5)
-                        CleveRoids._ttkErrorShown = true
-                    end
-                    return true
-                end
-
-                local ttk = TimeToKill.GetTTK()
-                if ttk == nil then return true end
-
-                for _, comp in ipairs(args.comparisons) do
-                    if not CleveRoids.operators[comp.operator] then
-                        return true
-                    end
-                    if not CleveRoids.comparators[comp.operator](ttk, comp.amount) then
-                        return true
-                    end
-                end
-                return false
-            end
-
-            return not CleveRoids.ValidateTTK(args.operator, args.amount)
-        end, conditionals, "nottk")
-    end,
+    nottk = MakeValueKeyword("nottk", TimeToKillSeconds, true),
 
     -- Time-To-Execute conditional (requires TimeToKill addon)
     -- Usage: [tte:<5] - true if target will reach 20% HP in less than 5 seconds
-    tte = function(conditionals)
-        return Multi(conditionals.tte, function(args)
-            if type(args) ~= "table" then return false end
-
-            if args.comparisons and type(args.comparisons) == "table" then
-                if type(TimeToKill) ~= "table" or type(TimeToKill.GetTTE) ~= "function" then
-                    if not CleveRoids._ttkErrorShown then
-                        DEFAULT_CHAT_FRAME:AddMessage("|cffff0000[SuperCleveRoidMacros]|r The [tte] conditional requires the TimeToKill addon.", 1, 0.5, 0.5)
-                        CleveRoids._ttkErrorShown = true
-                    end
-                    return false
-                end
-
-                local tte = TimeToKill.GetTTE()
-                if tte == nil then return false end
-
-                for _, comp in ipairs(args.comparisons) do
-                    if not CleveRoids.operators[comp.operator] then
-                        return false
-                    end
-                    if not CleveRoids.comparators[comp.operator](tte, comp.amount) then
-                        return false
-                    end
-                end
-                return true
-            end
-
-            return CleveRoids.ValidateTTE(args.operator, args.amount)
-        end, conditionals, "tte")
-    end,
+    tte = MakeValueKeyword("tte", TimeToExecuteSeconds),
 
     -- Negated TTE conditional
-    notte = function(conditionals)
-        return NegatedMulti(conditionals.notte, function(args)
-            if type(args) ~= "table" then return false end
-
-            if args.comparisons and type(args.comparisons) == "table" then
-                if type(TimeToKill) ~= "table" or type(TimeToKill.GetTTE) ~= "function" then
-                    if not CleveRoids._ttkErrorShown then
-                        DEFAULT_CHAT_FRAME:AddMessage("|cffff0000[SuperCleveRoidMacros]|r The [tte] conditional requires the TimeToKill addon.", 1, 0.5, 0.5)
-                        CleveRoids._ttkErrorShown = true
-                    end
-                    return true
-                end
-
-                local tte = TimeToKill.GetTTE()
-                if tte == nil then return true end
-
-                for _, comp in ipairs(args.comparisons) do
-                    if not CleveRoids.operators[comp.operator] then
-                        return true
-                    end
-                    if not CleveRoids.comparators[comp.operator](tte, comp.amount) then
-                        return true
-                    end
-                end
-                return false
-            end
-
-            return not CleveRoids.ValidateTTE(args.operator, args.amount)
-        end, conditionals, "notte")
-    end,
+    notte = MakeValueKeyword("notte", TimeToExecuteSeconds, true),
 
     -- Slam clip window conditionals for Warrior Slam rotation optimization
     -- Compares the main-hand swing time remaining against Slam's cast time
@@ -6201,28 +5915,9 @@ CleveRoids.Keywords = {
         if conditionals.moving == true then
             return CleveRoids.IsPlayerMoving()
         end
-
-        -- Operator form [moving:>100] - check speed percentage
+        -- Operator form [moving:>100] - speed as a percentage of run speed
         return Multi(conditionals.moving, function(args)
-            if type(args) ~= "table" then return false end
-
-            -- Handle multi-comparison (e.g., >50&<150)
-            if args.comparisons and type(args.comparisons) == "table" then
-                local speed = CleveRoids.GetPlayerSpeed()
-
-                -- ALL comparisons must pass (AND logic)
-                for _, comp in ipairs(args.comparisons) do
-                    if not CleveRoids.operators[comp.operator] then
-                        return false
-                    end
-                    if not CleveRoids.comparators[comp.operator](speed, comp.amount) then
-                        return false
-                    end
-                end
-                return true
-            end
-
-            return CleveRoids.ValidateMovingSpeed(args.operator, args.amount)
+            return type(args) == "table" and Compare(CleveRoids.GetPlayerSpeed(), args)
         end, conditionals, "moving")
     end,
 
@@ -6233,26 +5928,8 @@ CleveRoids.Keywords = {
         if conditionals.nomoving == true then
             return not CleveRoids.IsPlayerMoving()
         end
-
-        -- Operator form [nomoving:>100] - negate speed comparison
         return NegatedMulti(conditionals.nomoving, function(args)
-            if type(args) ~= "table" then return false end
-
-            if args.comparisons and type(args.comparisons) == "table" then
-                local speed = CleveRoids.GetPlayerSpeed()
-
-                for _, comp in ipairs(args.comparisons) do
-                    if not CleveRoids.operators[comp.operator] then
-                        return true
-                    end
-                    if not CleveRoids.comparators[comp.operator](speed, comp.amount) then
-                        return true
-                    end
-                end
-                return false
-            end
-
-            return not CleveRoids.ValidateMovingSpeed(args.operator, args.amount)
+            return type(args) == "table" and not Compare(CleveRoids.GetPlayerSpeed(), args)
         end, conditionals, "nomoving")
     end,
 }
