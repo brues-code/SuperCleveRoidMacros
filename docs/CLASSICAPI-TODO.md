@@ -247,8 +247,10 @@ Each step leaves a working addon.
      buff that has no client slot, and only nampower reports the server's cap
      flags. Like the spell queue, this is a nampower feature SCRM keeps.
 4. **Direct swaps.** `GetCurrentCastingInfo`, now read only for its on-swing
-   and auto-attack flags (`[onswing]`, weapon swap, Core.lua:94) → ClassicAPI's
-   next-melee/auto-attack state (`C_Spell.IsCurrentSpell` and friends); `IsSpellUsable`/
+   and auto-attack flags (`[onswing]`, `DeferStopAttack`) has no ClassicAPI
+   equivalent yet: `C_Spell.IsCurrentSpell` reads only the cast, queued and
+   channel slots (`IsCurrent.cpp`), not auto-attack or on-next-swing state, so
+   that is a gap to file against ClassicAPI. `IsSpellUsable`/
    `GetSpellPowerCost` → `C_Spell.*`; `GetPlayerAuraDuration`/`GetUnitAuras` →
    `C_UnitAuras`; `GetSpellIdForName`/`GetSpellNameAndRankForId`/
    `GetSpellSlotTypeIdForName` → `C_Spell.GetSpellInfo`/`FindSpellBookSlotByID`;
@@ -260,6 +262,11 @@ Each step leaves a working addon.
      replaced the rangeIndex / implicit-target heuristics and the UnitXP
      distance fallback. nil (rangeless spell, or a unit the spell can't be cast
      at) passes neither `[inrange]` nor `[outrange]`.
+   - **Item lookups — mostly DONE.** `EquipBagItem` uses
+     `C_Item.EquipItemByName`, `[inbag:X<N]` uses `C_Item.GetItemCount`,
+     `FindItemQuick`/`FindEquippedItemSlot` scan through `C_Container`/`C_Item`,
+     and macro bodies come from `GetMacroBody`. `FindItemLocation` still calls
+     `FindPlayerItemSlot`.
    - **`IsSpellUsable` — DONE.** Button usability/oom and `[usable]`/`[nousable]`
      on spells read `C_Spell.IsSpellUsable`, the engine verdict `IsUsableAction`
      reads (cooldown not included). Reactive spells still read
