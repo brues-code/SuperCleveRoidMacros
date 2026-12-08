@@ -413,20 +413,6 @@ function API.GetCursorInfo()
     return GetCursorInfo()
 end
 
--- Tri-state check of whether the cursor holds the item with `itemID`:
---   true  -> cursor holds exactly that item
---   false -> cursor holds a DIFFERENT item
---   nil   -> can't tell (cursor empty / not an item / itemID unknown)
--- Callers should only act on an explicit `false`, leaving the nil case to the
--- existing CursorHasItem() behavior.
-function API.CursorHoldsItemID(itemID)
-    if not itemID then return nil end
-    local kind, id = GetCursorInfo()
-    if kind ~= "item" then return nil end
-    if not id then return nil end
-    return id == itemID
-end
-
 --------------------------------------------------------------------------------
 -- NamePlate
 --------------------------------------------------------------------------------

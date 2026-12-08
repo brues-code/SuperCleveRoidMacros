@@ -28,7 +28,6 @@ CleveRoids.initializationTimer = nil
 CleveRoids.isActionUpdateQueued = true
 CleveRoids.isStreamUpdateQueued = false
 CleveRoids.nextStreamUpdate = 0
-CleveRoids.equipInProgress = false
 
 -- ClassicAPI answers UnitGUID("player") from addon load (the GUID is captured at
 -- the Enter World click), in the same "0x%016X" form as the combat log and
@@ -44,7 +43,6 @@ local GetContainerItemInfo = GetContainerItemInfo
 local GetContainerNumSlots = GetContainerNumSlots
 local PickupContainerItem = PickupContainerItem
 local PickupInventoryItem = PickupInventoryItem
-local EquipCursorItem = EquipCursorItem
 local CursorHasItem = CursorHasItem
 local ClearCursor = ClearCursor
 local TargetUnit = TargetUnit
@@ -2765,331 +2763,49 @@ function CleveRoids.DoUse(msg)
     return false
 end
 
--- Find an item in bags by name (ignoring equipped items)
--- Used to prefer bag copies over swapping from paired equipped slots
--- (e.g., dual-wielding the same weapon with /equipmh + /equipoh)
-local function FindItemInBagsByName(itemName)
-    if not itemName then return nil, nil end
-    local lowerName = string_lower(itemName)
-    for bag = 0, 4 do
-        local numSlots = GetContainerNumSlots(bag) or 0
-        for slot = 1, numSlots do
-            local name = C_Item.GetItemName({ bagID = bag, slotIndex = slot })
-            if name and string_lower(name) == lowerName then
-                return bag, slot
-            end
-        end
-    end
-    return nil, nil
-end
+-- The slot an equipped ring, trinket or weapon can move to
+local PAIRED_SLOT = { [11] = 12, [12] = 11, [13] = 14, [14] = 13, [16] = 17, [17] = 16 }
 
+-- Equip `msg` (an item ID or name) into inventory slot `slotOrOffhand`: a slot
+-- number, or false/true for the main/off hand. A copy in the bags wins; with none,
+-- the item worn in the paired slot moves over (ring, trinket and weapon swaps).
+-- Both go through C_Item.EquipItemByName, which swaps without touching the cursor.
+-- Returns false when the item is not carried.
 function CleveRoids.EquipBagItem(msg, slotOrOffhand)
-    if CleveRoids.equipDebugLog then
-        CleveRoids.Print("|cff00ffff[EquipLog] EquipBagItem called: '" .. tostring(msg) .. "' slot=" .. tostring(slotOrOffhand) .. "|r")
-    end
-
-    if CleveRoids.equipInProgress then
-        if CleveRoids.equipDebugLog then
-            CleveRoids.Print("|cffff0000[EquipLog] Equip already in progress, skipping|r")
-        end
-        return false
-    end
-
-    -- Accept slot number directly, or boolean for backward compatibility (false=16/MH, true=17/OH)
     local invslot
     if type(slotOrOffhand) == "number" then
         invslot = slotOrOffhand
     else
         invslot = slotOrOffhand and 17 or 16
     end
-    local API = CleveRoids.NampowerAPI
 
-    -- v2.18+: Use native fast lookup for item ID or name
-    -- Guard against API being a function instead of table (addon conflict protection)
-    if type(API) == "table" and type(API.features) == "table" and API.features.hasFindPlayerItemSlot then
-        local searchTerm = msg
-        local itemId = tonumber(msg)
-
-        if CleveRoids.equipDebugLog then
-            CleveRoids.Print("|cff888888[EquipLog] Searching for '" .. tostring(searchTerm) .. "' (slot " .. invslot .. ")|r")
-        end
-
-        -- Check if already equipped in target slot
-        if API.IsItemInSlot(searchTerm, invslot) then
-            if CleveRoids.equipDebugLog then
-                CleveRoids.Print("|cff00ff00[EquipLog] '" .. tostring(searchTerm) .. "' already in slot " .. invslot .. "|r")
-            end
-            return true
-        end
-
-        -- Find the item (works with both ID and name)
-        local itemInfo = API.FindItemFast(searchTerm)
-        if CleveRoids.equipDebugLog then
-            if itemInfo then
-                CleveRoids.Print("|cff888888[EquipLog] FindItemFast found: invID=" .. tostring(itemInfo.inventoryID) .. " bag=" .. tostring(itemInfo.bagID) .. " slot=" .. tostring(itemInfo.slot) .. "|r")
-            else
-                CleveRoids.Print("|cffff8800[EquipLog] FindItemFast returned nil|r")
-            end
-        end
-        if itemInfo then
-            -- Already equipped in different slot - need to swap
-            if itemInfo.inventoryID then
-                if itemInfo.inventoryID == invslot then
-                    return true  -- Already in correct slot
-                end
-                -- Before swapping from another equipped slot, check bags for another copy
-                -- This handles dual-wielding the same weapon (e.g., /equipmh Scimitar + /equipoh Scimitar)
-                local bagCopyBag, bagCopySlot = FindItemInBagsByName(itemInfo.name or searchTerm)
-                if bagCopyBag then
-                    ClearCursor()
-                    PickupContainerItem(bagCopyBag, bagCopySlot)
-                    if CursorHasItem and CursorHasItem() then
-                        EquipCursorItem(invslot)
-                        ClearCursor()
-                        if CleveRoids.equipDebugLog then
-                            CleveRoids.Print("|cff00ff00[EquipLog] Equipped bag copy of '" .. tostring(msg) .. "' from bag " .. bagCopyBag .. " slot " .. bagCopySlot .. " (preferred over swap)|r")
-                        end
-                        return true
-                    end
-                end
-                -- No bag copy found - swap from equipped slot
-                ClearCursor()
-                PickupInventoryItem(itemInfo.inventoryID)
-                if CursorHasItem and CursorHasItem() then
-                    EquipCursorItem(invslot)
-                    ClearCursor()
-                    return true
-                end
-            elseif itemInfo.bagID and itemInfo.slot then
-                -- In bag - equip to target slot
-                ClearCursor()
-                PickupContainerItem(itemInfo.bagID, itemInfo.slot)
-                if CursorHasItem and CursorHasItem() then
-                    EquipCursorItem(invslot)
-                    ClearCursor()
-                    if CleveRoids.equipDebugLog then
-                        CleveRoids.Print("|cff00ff00[EquipLog] Equipped '" .. tostring(msg) .. "' from bag " .. itemInfo.bagID .. " slot " .. itemInfo.slot .. "|r")
-                    end
-                    return true
-                end
-            end
-        end
-
-        -- Item not found via v2.18 lookup - fall through to legacy path
-        if CleveRoids.equipDebugLog then
-            CleveRoids.Print("|cffff8800[EquipLog] Item '" .. tostring(msg) .. "' not found via v2.18 FindPlayerItemSlot, trying legacy fallback|r")
-            -- Debug: Try direct FindPlayerItemSlot call
-            if FindPlayerItemSlot then
-                local bag, slot = FindPlayerItemSlot(msg)
-                CleveRoids.Print("|cff888888[EquipLog] Direct FindPlayerItemSlot('" .. msg .. "') = bag:" .. tostring(bag) .. " slot:" .. tostring(slot) .. "|r")
-            end
-        end
-    end
-
-    -- Fallback for older Nampower versions
-    -- Try to interpret as item ID (numbers > 19)
-    local itemId = tonumber(msg)
-    if itemId and itemId > 19 then
-        local itemName = C_Item.GetItemNameByID(itemId)
-        if itemName then
-            msg = itemName
-        else
-            if CleveRoids.equipDebugLog then
-                CleveRoids.Print("|cffff8800[EquipLog] Can't resolve item ID " .. tostring(itemId) .. "|r")
-            end
-            return false  -- Can't resolve item ID
-        end
-    end
-
-    -- PERFORMANCE: Fast check if already equipped (single function call)
-    if CleveRoids.IsItemEquipped and CleveRoids.IsItemEquipped(msg, invslot) then
+    if CleveRoids.IsItemEquipped(msg, invslot) then
         return true
     end
 
-    -- Note what's currently in the target slot so we can invalidate its cache
-    local oldSlotName = C_Item.GetItemName({ equipmentSlotIndex = invslot })
-
-    -- Helper to invalidate displaced item's cache
-    local function InvalidateDisplacedItem()
-        if oldSlotName and CleveRoids.Items then
-            CleveRoids.Items[oldSlotName] = nil
-            CleveRoids.Items[string_lower(oldSlotName)] = nil
-        end
-    end
-
-    -- Check if item is already equipped in the paired slot (swap case)
-    -- EquipItemByName doesn't handle swapping equipped items, so we must do it manually
-    -- Paired slots: trinkets (13<->14), weapons (16<->17), rings (11<->12)
-    -- BUT: check bags first for another copy (e.g., dual-wielding same weapon)
-    local pairedSlots = {[13] = 14, [14] = 13, [16] = 17, [17] = 16, [11] = 12, [12] = 11}
-    local checkSlot = pairedSlots[invslot]
-    if checkSlot then
-        local slotItemName = C_Item.GetItemName({ equipmentSlotIndex = checkSlot })
-        if slotItemName then
-            if string_lower(slotItemName) == string_lower(msg) then
-                -- Item found in paired slot - but prefer a bag copy if one exists
-                local bagCopyBag, bagCopySlot = FindItemInBagsByName(msg)
-                if bagCopyBag then
-                    -- Bag copy available - equip from bag instead of swapping
-                    if CleveRoids.equipDebugLog then
-                        CleveRoids.Print("|cff00ffff[EquipLog] Found bag copy, equipping from bag " .. bagCopyBag .. " slot " .. bagCopySlot .. " instead of swapping from slot " .. checkSlot .. "|r")
-                    end
-                    ClearCursor()
-                    PickupContainerItem(bagCopyBag, bagCopySlot)
-                    if CursorHasItem and CursorHasItem() then
-                        EquipCursorItem(invslot)
-                        ClearCursor()
-                        if CleveRoids.Items then
-                            CleveRoids.Items[msg] = nil
-                            CleveRoids.Items[string_lower(msg)] = nil
-                        end
-                        InvalidateDisplacedItem()
-                        return true
-                    end
-                    ClearCursor()
-                else
-                    -- No bag copy - swap from paired slot
-                    if CleveRoids.equipDebugLog then
-                        CleveRoids.Print("|cff00ffff[EquipLog] Swapping from slot " .. checkSlot .. " to slot " .. invslot .. "|r")
-                    end
-                    ClearCursor()
-                    PickupInventoryItem(checkSlot)
-                    if CursorHasItem and CursorHasItem() then
-                        EquipCursorItem(invslot)
-                        ClearCursor()
-                        if CleveRoids.Items then
-                            CleveRoids.Items[msg] = nil
-                            CleveRoids.Items[string_lower(msg)] = nil
-                        end
-                        InvalidateDisplacedItem()
-                        return true
-                    end
-                    ClearCursor()
-                end
-            end
-        end
-    end
-
-    -- PERFORMANCE: Try EquipItemByName for bag items (fast path)
-    -- This is the fastest path - no item lookup, no cursor operations
-    if EquipItemByName then
-        local ok = pcall(EquipItemByName, msg, invslot)
-        if ok then
-            -- Verify the item actually landed in the target slot
-            -- EquipItemByName may silently no-op for same-named items in paired slots
-            -- (e.g., dual-wielding Scimitar: MH copy found first, "equipped" to same slot)
-            local newName = C_Item.GetItemName({ equipmentSlotIndex = invslot })
-            if newName and string_lower(newName) == string_lower(msg) then
-                if CleveRoids.Items then
-                    CleveRoids.Items[msg] = nil
-                    CleveRoids.Items[string_lower(msg)] = nil
-                end
-                InvalidateDisplacedItem()
-                return true
-            end
-            -- Verification failed - EquipItemByName didn't place item in target slot
-            if CleveRoids.equipDebugLog then
-                CleveRoids.Print("|cffff8800[EquipLog] EquipItemByName('" .. msg .. "', " .. invslot .. ") succeeded but item not in target slot, trying fallback|r")
-            end
-        end
-    end
-
-    -- PERFORMANCE: Use fast lookup first, fall back to full scan
-    -- Full scan is now optimized with GetNameFromLink() instead of GetItemInfo()
-    local item = CleveRoids.GetItemFast and CleveRoids.GetItemFast(msg)
-    if not item then
-        -- Try quick targeted scan (stops when found)
-        item = CleveRoids.FindItemQuick and CleveRoids.FindItemQuick(msg)
-    end
-    if not item then
-        -- Full scan fallback (now optimized, safe during combat)
-        item = CleveRoids.GetItem(msg)
-    end
-
-    if not item or not item.name then
+    local item = tonumber(msg) or msg
+    local count = C_Item.GetItemCount(item)
+    if count == 0 then
         if CleveRoids.equipDebugLog then
-            CleveRoids.Print("|cffff8800[EquipLog] Item '" .. tostring(msg) .. "' not found in bags or equipped|r")
+            CleveRoids.Print("|cffff8800[EquipLog] Item '" .. tostring(msg) .. "' not carried|r")
         end
         return false
     end
 
-    -- Already equipped check (by item ID from lookup)
-    if item.inventoryID == invslot then
+    -- Worn in the paired slot and no other copy carried: move that one
+    local paired = PAIRED_SLOT[invslot]
+    if paired and count < 2 and CleveRoids.IsItemEquipped(msg, paired) then
+        if CleveRoids.equipDebugLog then
+            CleveRoids.Print("|cff00ffff[EquipLog] Moving '" .. tostring(msg) .. "' from slot " .. paired .. " to slot " .. invslot .. "|r")
+        end
+        C_Item.EquipItemByName({ equipmentSlotIndex = paired }, invslot)
         return true
     end
 
-    if not item.bagID and not item.inventoryID then
-        return false
+    if CleveRoids.equipDebugLog then
+        CleveRoids.Print("|cff00ff00[EquipLog] Equipping '" .. tostring(msg) .. "' into slot " .. invslot .. "|r")
     end
-
-    -- Try EquipItemByName with resolved name (in case msg was partial/different case)
-    if item.name and EquipItemByName and item.name ~= msg then
-        local ok = pcall(EquipItemByName, item.name, invslot)
-        if ok then
-            -- Verify the item actually landed in the target slot (same guard as above)
-            local newName = C_Item.GetItemName({ equipmentSlotIndex = invslot })
-            if newName then
-                if string_lower(newName) == string_lower(item.name) then
-                    if CleveRoids.Items then
-                        CleveRoids.Items[item.name] = nil
-                        CleveRoids.Items[string_lower(item.name)] = nil
-                    end
-                    InvalidateDisplacedItem()
-                    return true
-                end
-            end
-            -- Verification failed - fall through to manual cursor-based equip
-            if CleveRoids.equipDebugLog then
-                CleveRoids.Print("|cffff8800[EquipLog] EquipItemByName('" .. item.name .. "', " .. invslot .. ") succeeded but item not in target slot, trying manual fallback|r")
-            end
-        end
-    end
-
-    -- Fallback: Manual pickup and equip
-    CleveRoids.equipInProgress = true
-
-    -- PERFORMANCE: Single cursor check at start
-    if CursorHasItem and CursorHasItem() then
-        ClearCursor()
-    end
-
-    local pickupSuccess = false
-    if item.bagID and item.slot then
-        PickupContainerItem(item.bagID, item.slot)
-        pickupSuccess = CursorHasItem and CursorHasItem()
-    elseif item.inventoryID then
-        PickupInventoryItem(item.inventoryID)
-        pickupSuccess = CursorHasItem and CursorHasItem()
-    end
-
-    if not pickupSuccess then
-        ClearCursor()
-        CleveRoids.equipInProgress = false
-        return false
-    end
-
-    -- Verify the cursor holds the item we meant to pick up. The bag can shift
-    -- between the lookup and the pickup (item consumed/moved/reorganized), in
-    -- which case we'd otherwise equip whatever landed on the cursor. Only abort
-    -- on a definitive mismatch (false); nil = can't tell -> trust CursorHasItem.
-    if item.id and CleveRoids.ClassicAPI.CursorHoldsItemID(item.id) == false then
-        if CleveRoids.equipDebugLog then
-            CleveRoids.Print("|cffff8800[EquipLog] Cursor holds wrong item after pickup; aborting equip|r")
-        end
-        ClearCursor()
-        CleveRoids.equipInProgress = false
-        return false
-    end
-
-    EquipCursorItem(invslot)
-    ClearCursor()
-
-    if CleveRoids.Items and item.name then
-        CleveRoids.Items[item.name] = nil
-        CleveRoids.Items[string_lower(item.name)] = nil
-    end
-    InvalidateDisplacedItem()
-    CleveRoids.equipInProgress = false
+    C_Item.EquipItemByName(item, invslot)
     return true
 end
 
