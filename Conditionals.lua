@@ -1690,11 +1690,18 @@ function CleveRoids.ValidateNoRangedClip(conditionals)
     return remaining >= castTime
 end
 
+-- Seconds a Slam started NOW would push back the main-hand swing: the part of
+-- its cast that runs past the swing. 0 when the cast fits. Idle, the swing is
+-- already ready and waits out the whole cast.
+function CleveRoids.GetSlamDelay()
+    local remaining = CleveRoids.GetSwingTimer(Enum.PlayerSwingType.MainHand) or 0
+    return math.max(0, CleveRoids.GetSlamCastTime() - remaining)
+end
+
 -- True if casting Slam NOW will not clip the main-hand swing: the cast finishes
 -- before the swing lands. Idle (no swing running) is false.
 function CleveRoids.ValidateNoSlamClip()
-    local remaining = CleveRoids.GetSwingTimer(Enum.PlayerSwingType.MainHand)
-    return remaining ~= nil and remaining >= CleveRoids.GetSlamCastTime()
+    return CleveRoids.GetSlamDelay() == 0
 end
 
 -- True if casting an instant NOW will not cause the NEXT Slam to clip.
@@ -5223,6 +5230,13 @@ CleveRoids.Keywords = {
     slamclip = function(conditionals)
         return not CleveRoids.ValidateNoSlamClip()
     end,
+
+    -- [slamdelay:<=0.5] - Seconds casting Slam NOW would delay the auto-attack
+    -- Usage: /cast [slamdelay:<=0.5] Slam  -- accept up to half a second of clip
+    slamdelay = MakeValueKeyword("slamdelay", CleveRoids.GetSlamDelay),
+
+    -- Negated slamdelay
+    noslamdelay = MakeValueKeyword("noslamdelay", CleveRoids.GetSlamDelay, true),
 
     -- [nonextslamclip] - True if casting an instant NOW will NOT cause NEXT Slam to clip
     -- Scenario: Skip Slam this swing, cast instant, then Slam next swing without clipping

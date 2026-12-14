@@ -669,6 +669,7 @@ local function validateConditional(conditional, args, action)
         distance = true, nodistance = true,
         swingtimer = true,
         rangedtimer = true,
+        slamdelay = true,
         threat = true,
         ttk = true, tte = true,
         spellcasttime = true, nospellcasttime = true,

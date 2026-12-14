@@ -30,7 +30,8 @@
       powering the [magic]/[curse]/[disease]/[poison]/[dispellable] conditionals.
     - GetUnitSpeed / IsFalling: the [moving] conditional.
     - PLAYER_SWING: the attack timers (Conditionals.lua) behind [swingtimer],
-      [rangedtimer], [noslamclip], [nonextslamclip] and [norangedclip].
+      [rangedtimer], [noslamclip], [slamdelay], [nonextslamclip] and
+      [norangedclip].
 ]]
 
 local _G = _G or getfenv(0)
