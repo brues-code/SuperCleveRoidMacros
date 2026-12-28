@@ -744,6 +744,42 @@ meleeResultFrame:SetScript("OnEvent", function()
     end
 end)
 
+-- Nothing tells the client that an overflow buff ended early. A seal is the
+-- exception: while one is up, slot or no slot, the server holds the player's
+-- Judgement aura state. Judging takes the seal and drops the state, so
+-- SPELL_UPDATE_USABLE is where an overflowed seal ends.
+local JUDGEMENT = 20271
+
+-- A seal is a self buff whose third effect is a dummy aura holding the spell that
+-- Judgement casts from it: the server judges a seal through the same field.
+local SPELL_AURA_DUMMY = 4
+local function IsSeal(spellId)
+    if not C_Spell.IsSelfBuff(spellId) then return false end
+    local effect = C_Spell.GetSpellEffectInfo(spellId)[3]
+    return effect.auraName == SPELL_AURA_DUMMY
+        and C_Spell.DoesSpellExist(effect.basePoints + effect.baseDice)
+end
+
+local sealActive = false
+
+local function DropOverflowSeals()
+    for spellId in pairs(CleveRoids.OverflowBuffs) do
+        if IsSeal(spellId) then
+            CleveRoids.OverflowBuffs[spellId] = nil
+        end
+    end
+end
+
+-- Only the change from up to down ends a seal. The state arrives after the cast
+-- that raises it, so "down" on its own can also mean "not up yet".
+local function UpdateSealState()
+    local wasActive = sealActive
+    sealActive = C_Spell.IsSpellReactiveReady(JUDGEMENT)
+    if wasActive and not sealActive then
+        DropOverflowSeals()
+    end
+end
+
 -- Process AURA_CAST events for cap status tracking
 -- Parameters: spellId, casterGuid, targetGuid, effect, effectAuraName,
 --             effectAmplitude, effectMiscValue, durationMs, auraCapStatus
@@ -760,6 +796,12 @@ local function OnAuraCastSelf(spellId, casterGuid, targetGuid, effect, effectAur
     CleveRoids.AuraCapStatus.playerBuffCapped = buffCapped
     -- Check debuff bar full (bit 2)
     CleveRoids.AuraCapStatus.playerDebuffCapped = HasHitFlag(auraCapStatus, AURA_CAP_DEBUFF_FULL)
+
+    -- A new seal replaces the old one
+    if IsSeal(spellId) then
+        DropOverflowSeals()
+        sealActive = C_Spell.IsSpellReactiveReady(JUDGEMENT)
+    end
 
     -- Determine if this aura is a buff (not debuff) — debuffs land in GetPlayerAuraDuration
     -- slots 32-47, so checking those slots identifies them regardless of cap status.
@@ -1022,6 +1064,11 @@ auraCastFrame:SetScript("OnEvent", function()
 
         this:RegisterEvent("BUFF_UPDATE_DURATION_SELF")
         this:RegisterEvent("DEBUFF_UPDATE_DURATION_SELF")
+
+        this:RegisterEvent("SPELL_UPDATE_USABLE")
+
+    elseif event == "SPELL_UPDATE_USABLE" then
+        UpdateSealState()
 
     elseif event == "BUFF_UPDATE_DURATION_SELF" or event == "DEBUFF_UPDATE_DURATION_SELF" then
         -- v2.30+: Player aura duration was refreshed
