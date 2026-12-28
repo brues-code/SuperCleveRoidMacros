@@ -223,31 +223,6 @@ local function GetPlayerOverflowBuffs()
     local overflowBuffs = CleveRoids.OverflowBuffs
     if not overflowBuffs then return results end
 
-    -- If the player is no longer buff-capped (< 32 buff slots occupied),
-    -- overflow entries are stale — the server doesn't migrate overflow buffs
-    -- into freed slots, so they've expired. Wipe and return early.
-    if not testMode and _G.GetPlayerAuraDuration then
-        local buffSlotCount = 0
-        for slot = 0, 31 do
-            local sid = _G.GetPlayerAuraDuration(slot)
-            if sid and sid > 0 then
-                buffSlotCount = buffSlotCount + 1
-            end
-        end
-        if buffSlotCount < 32 then
-            for k in pairs(overflowBuffs) do
-                overflowBuffs[k] = nil
-            end
-            -- Also wipe combat log fallback entries
-            if CleveRoids.OverflowBuffsByName then
-                for k in pairs(CleveRoids.OverflowBuffsByName) do
-                    CleveRoids.OverflowBuffsByName[k] = nil
-                end
-            end
-            return results
-        end
-    end
-
     -- Build set of spell IDs in debuff slots (32-47) to filter out debuffs
     -- that were incorrectly added due to AURA_CAST_ON_SELF race condition
     -- (debuff slot not yet assigned when the event fired)
